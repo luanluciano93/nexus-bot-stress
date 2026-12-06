@@ -94,9 +94,9 @@ jobs:
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
           VER="${TAG#v}"
-          awk -v v="$VER" '
-            $0 ~ "^## \[" v "\]" {found=1; next}
-            found && /^## \[/ {exit}
+          awk -v h="## [$VER]" '
+            index($0, h) == 1 {found=1; next}
+            found && index($0, "## [") == 1 {exit}
             found {print}
           ' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Veja o [CHANGELOG](CHANGELOG.md)." > notes.md
