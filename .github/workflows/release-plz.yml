@@ -50,6 +50,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
     concurrency:
       group: release-plz-${{ github.ref }}
       cancel-in-progress: false
@@ -60,8 +61,20 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Rodar release-plz
+        id: release-plz
         uses: release-plz/action@v0.5
         with:
           command: release-pr
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # PRs criados com o GITHUB_TOKEN não disparam workflows de pull_request.
+      # workflow_dispatch é a exceção, então rodamos as verificações
+      # obrigatórias explicitamente no branch do PR de release.
+      - name: Rodar verificações no PR de release
+        if: steps.release-plz.outputs.pr != '' && steps.release-plz.outputs.pr != '{}'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ fromJSON(steps.release-plz.outputs.pr).head_branch }}
+        run: |
+          gh workflow run ci.yml --ref "$BRANCH" -R "${{ github.repository }}"
+          gh workflow run deny.yml --ref "$BRANCH" -R "${{ github.repository }}"
