@@ -19,7 +19,7 @@ num-bigint = "0.4"
 num-traits = "0.2"
 rand = "0.8"
 flate2 = "1"
-crossterm = "0.28"
+crossterm = "0.29"
 ratatui = { version = "0.29", features = ["crossterm"] }
 clap = { version = "4", features = ["derive"] }
 sysinfo = "0.32"
