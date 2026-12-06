@@ -11,4 +11,4 @@
 - [ ] `cargo fmt` e `cargo clippy` sem erros
 - [ ] `cargo test` passando
 - [ ] README / docs atualizados se mudou flag CLI ou comportamento
-- [ ] CHANGELOG.md atualizado (seção "Não lançado")
+- [ ] Título do PR no formato Conventional Commits (`feat:`, `fix:`...), usado no CHANGELOG
