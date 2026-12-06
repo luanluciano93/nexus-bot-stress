@@ -4,7 +4,6 @@ target2/
 target3/
 target_console/
 target_flame/
-Cargo.lock
 
 # IDE
 .idea/
