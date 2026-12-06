@@ -1,5 +1,13 @@
 # nexus-bot-stress
 
+[![CI](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml/badge.svg)](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/luanluciano93/nexus-bot-stress?sort=semver)](https://github.com/luanluciano93/nexus-bot-stress/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
+[![Downloads](https://img.shields.io/github/downloads/luanluciano93/nexus-bot-stress/total)](https://github.com/luanluciano93/nexus-bot-stress/releases)
+
+**Português** | [English](README.en.md)
+
 Stress test de alta performance para servidores [Canary/OpenTibiaBR](https://github.com/opentibiabr/canary) (protocolo Tibia 15.23). Rust + tokio async — bots leves autenticam via HTTP, conectam via TCP, completam handshake criptografado (RSA + XTEA) e executam behaviors configuráveis no jogo.
 
 Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopback 127.0.0.1) ou remotos.
@@ -28,7 +36,11 @@ Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopbac
 - Um servidor Canary/OpenTibiaBR rodando + um endpoint HTTP de login
 - Contas bot pré-criadas no DB do datapack (ver [SETUP.md](SETUP.md))
 
-### Build
+### Download
+
+Baixe o binário pronto para Linux, Windows ou macOS na [página de releases](https://github.com/luanluciano93/nexus-bot-stress/releases/latest). Cada pacote traz o executável, os scripts SQL de setup e um arquivo `.sha256` para conferir a integridade. Para usar o binário você só precisa do `appearances.dat` e de um servidor; Rust e `protoc` são necessários apenas para compilar.
+
+### Build a partir do código
 
 ```bash
 cargo build --release
@@ -274,6 +286,10 @@ Os scripts em `scripts/` (setup de DB, distribuição de bots, profiling) podem 
 ## Roadmap
 
 Ver [PLAN.md](PLAN.md).
+
+## Contribuindo
+
+Contribuições são bem-vindas! Veja o [CONTRIBUTING.md](CONTRIBUTING.md) e o [histórico de mudanças](CHANGELOG.md).
 
 ## Licença
 

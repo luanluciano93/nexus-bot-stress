@@ -1,0 +1,107 @@
+# nexus-bot-stress
+
+[![CI](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml/badge.svg)](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/luanluciano93/nexus-bot-stress?sort=semver)](https://github.com/luanluciano93/nexus-bot-stress/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
+[![Downloads](https://img.shields.io/github/downloads/luanluciano93/nexus-bot-stress/total)](https://github.com/luanluciano93/nexus-bot-stress/releases)
+
+[Português](README.md) | **English**
+
+High-performance load tester for [Canary/OpenTibiaBR](https://github.com/opentibiabr/canary) servers (Tibia protocol 15.23), written in Rust + tokio. Thousands of lightweight bots authenticate over HTTP, connect over TCP, complete the encrypted handshake (RSA + XTEA) and play the game with configurable behaviors, so you can find out how your server behaves under real player load before your players do.
+
+> ⚠️ **Responsible use:** this tool generates real load (thousands of connections). Only run it against servers you operate or have explicit permission to test. Running it against third-party servers without permission may constitute a denial-of-service attack.
+
+## Features
+
+- **Full protocol** — RSA 1024-bit login, 32-round XTEA, zlib, sequence numbers, ~135 opcodes
+- **Configurable behaviors** — exploration, combat, spells, auto-heal, potions, realistic chat, runes, buffs
+- **Smart exploration** — A* pathfinding, anti-oscillation state machine, stuck recovery, stairs/teleports
+- **Shared TileAtlas** — bots reuse map knowledge observed by other bots
+- **Combat** — creature detection, chase-to-melee, target stickiness, auto-heal
+- **Live TUI dashboard** — connections, bandwidth, actions/s, combat, ping, CPU/RAM (ratatui)
+- **Resilient connections** — exponential-backoff reconnect, staggered/burst logins, circuit breaker
+- **Lock-free metrics** — `AtomicU64` counters, zero contention across thousands of tasks
+- **Spectator convergence** — park N bots on one tile to stress the server's O(N²) broadcast path
+
+## Quick start
+
+### Download
+
+Grab a prebuilt binary for Linux, Windows or macOS from the [releases page](https://github.com/luanluciano93/nexus-bot-stress/releases/latest). Each package ships the executable, the SQL setup scripts and a `.sha256` checksum.
+
+### Requirements
+
+- `appearances.dat` from a Tibia 15.23 client — **not distributed here** (proprietary client file). Copy it from your client (`<client>/assets/appearances-*.dat`) to `data/appearances.dat`
+- A running Canary/OpenTibiaBR server and an HTTP login endpoint (your AAC or a local stub)
+- Bot accounts created in the server database (see [SETUP.md](SETUP.md), in Portuguese, and the SQL files in `scripts/`)
+- To build from source: Rust 1.88+ ([rustup](https://rustup.rs)) and `protoc` (`sudo apt install protobuf-compiler`)
+
+### Build from source
+
+```bash
+cargo build --release
+```
+
+### Run
+
+```bash
+# 200 bots against a local server, with the live dashboard
+nexus-bot-stress 200 \
+  --host 127.0.0.1 --game-port 7172 \
+  --login-url http://127.0.0.1:7777/login \
+  --appearances-dat data/appearances.dat \
+  --enable-walk --enable-attack --enable-spell
+
+# Headless, 5 minutes
+nexus-bot-stress 200 --no-tui --duration 300 \
+  --host 127.0.0.1 --game-port 7172 \
+  --login-url http://127.0.0.1:7777/login \
+  --appearances-dat data/appearances.dat \
+  --enable-walk --enable-attack --enable-spell
+```
+
+(From source, replace `nexus-bot-stress` with `cargo run --release --`.)
+
+Run `nexus-bot-stress --help` for all 45+ flags. The full flag reference (accounts, timing, combat, chat, runes, buffs, potions, spectators, atlas) is in the [Portuguese README](README.md#configuração).
+
+### Most used flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `<BOT_COUNT>` | 1000 | Number of bots |
+| `--host` / `--game-port` | 127.0.0.1 / 7172 | Game server address |
+| `--login-url` | (required) | HTTP login endpoint |
+| `--email-domain` / `--password` | stressbot.com / test1234 | Bot accounts (`0001@domain`, `0002@domain`, …) |
+| `--login-delay-ms` / `--burst-size` / `--burst-pause-ms` | 15 / 20 / 300 | Login ramp-up |
+| `--enable-walk` / `--enable-attack` / `--enable-spell` | false / true / true | Main behaviors |
+| `--enable-chat` / `--enable-rune-use` / `--enable-buffs` | false | Extra behaviors |
+| `--spectators` / `--spectate-tile` | 0 / "" | Spectator-convergence mode |
+| `--no-tui` / `--duration` | false / 0 | Headless mode / run time in seconds |
+
+## How it works
+
+```
+HTTP POST /login ──► Login backend (AAC or stub)
+       │                 │
+       │            session_key + characters
+       ▼
+TCP connect ──────► Game server (port 7172)
+       │
+  1. Server sends challenge (0x1F: timestamp + random)
+  2. Bot sends login (0x0A: RSA block carrying the XTEA key)
+  3. All traffic encrypted with XTEA
+  4. Bot runs its game loop (heal → attack → spell → explore)
+```
+
+Each bot is a lightweight tokio task. Technical details (in Portuguese): [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). Issues and PRs in English or Portuguese are fine.
+
+## License
+
+[GNU General Public License v3.0](LICENSE).
+
+Tibia is a registered trademark of CipSoft GmbH. This project is not affiliated with CipSoft and does not distribute any client files.
