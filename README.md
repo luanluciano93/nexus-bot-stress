@@ -1,0 +1,282 @@
+# nexus-bot-stress
+
+Stress test de alta performance para servidores [Canary/OpenTibiaBR](https://github.com/opentibiabr/canary) (protocolo Tibia 15.23). Rust + tokio async — bots leves autenticam via HTTP, conectam via TCP, completam handshake criptografado (RSA + XTEA) e executam behaviors configuráveis no jogo.
+
+Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopback 127.0.0.1) ou remotos.
+
+> ⚠️ **Uso responsável:** esta ferramenta gera carga real (milhares de conexões). Use apenas contra servidores que você mesmo opera ou para os quais tem autorização explícita. Rodar contra servidores de terceiros sem permissão pode configurar ataque de negação de serviço.
+
+## Features
+
+- **Protocolo completo** — RSA 1024-bit login, XTEA 32-round, zlib, sequence numbers, ~135 opcodes
+- **Behaviors configuráveis** — exploração, combate, spells, heal automático, potions, chat realista, runas, buffs
+- **Exploração inteligente** — A* pathfinding, state machine anti-oscilação, stuck recovery, escadas/teleports
+- **TileAtlas compartilhado** — bots leem mapa observado por outros bots (Arc<RwLock<HashMap>>)
+- **Combate** — creature detection (0x6A/0x6D), chase-to-melee, target stickiness, auto-heal
+- **Dashboard TUI** — ratatui em tempo real (conexões, banda, ações/s, combate, CPU/RAM)
+- **Conexões resilientes** — auto-reconnect com backoff exponencial, login staggered, burst control, circuit breaker
+- **Métricas lock-free** — `AtomicU64` para zero contention entre milhares de tasks
+- **Spectator-convergence** — N bots num único tile pra exercitar broadcast O(N²) do server
+
+## Quick start
+
+### Requisitos
+
+- Rust 1.75+ (stable) — instale via [rustup](https://rustup.rs)
+- `protoc` (Protocol Buffers compiler) — usado pelo `build.rs` (`sudo apt install protobuf-compiler`)
+- `appearances.dat` do cliente Tibia 15.23 — **não é distribuído neste repo** (arquivo proprietário do cliente). Copie do seu cliente (`<cliente>/assets/appearances-*.dat`) para `data/appearances.dat`
+- Um servidor Canary/OpenTibiaBR rodando + um endpoint HTTP de login
+- Contas bot pré-criadas no DB do datapack (ver [SETUP.md](SETUP.md))
+
+### Build
+
+```bash
+cargo build --release
+```
+
+### Executar
+
+```bash
+# Loopback (servidor local + login stub na 7777)
+cargo run --release -- 200 \
+  --host 127.0.0.1 --game-port 7172 \
+  --login-url http://127.0.0.1:7777/login \
+  --appearances-dat data/appearances.dat \
+  --enable-walk --enable-attack --enable-spell
+
+# Headless (5 minutos)
+cargo run --release -- 200 --no-tui --duration 300 \
+  --host 127.0.0.1 --game-port 7172 \
+  --login-url http://127.0.0.1:7777/login \
+  --appearances-dat data/appearances.dat \
+  --enable-walk --enable-attack --enable-spell
+```
+
+Se você usa um AAC com endpoint de login próprio, aponte `--login-url` para ele (ex.: `http://127.0.0.1:8082/api/login`).
+
+## Arquitetura
+
+```
+HTTP POST /login ──► Login backend (AAC ou stub, porta 7777/8082)
+       │                 │
+       │            session_key + characters
+       ▼
+TCP connect ──────► Falcon (canary, porta 7172)
+       │
+  1. Server envia Challenge (0x1F: timestamp + random)
+  2. Bot envia Login (0x0A: bloco RSA com XTEA key)
+  3. Tráfego bidirecional encriptado com XTEA
+  4. Bot executa game_loop (heal → attack → spell → explore)
+```
+
+Cada bot roda como tokio task leve. HTTP client com connection pooling, métricas atômicas lock-free, TileAtlas opcional Arc<RwLock> compartilhado entre bots.
+
+### Estrutura
+
+```
+src/
+  main.rs              Entry point + TUI dashboard (ratatui), Arc<TileAtlas>
+  config.rs            45+ flags CLI (clap derive)
+  metrics.rs           30+ contadores atômicos lock-free
+  bot.rs               HTTP → TCP → RSA/XTEA → behaviors
+  map.rs               Viewport 18x14, TileInfo, A* pathfinding
+  explorer.rs          State machine de exploração (5 estados)
+  protocol.rs          Skip table ~135 opcodes
+  appearances.rs       Parser appearances.dat (protobuf)
+  tile_atlas.rs        Mapa compartilhado entre bots
+  circuit_breaker.rs   Falhas em cascata
+  crypto/              Adler-32, RSA 1024-bit, XTEA 32 rounds
+  network/             OutputMessage/InputMessage (little-endian)
+scripts/
+  *.sql                Setup de accounts/equip/distribuição no DB do datapack
+  *.sh                 Profiling perf/flamegraph do Falcon sob carga
+docs/
+  FALCON_PERF_ANALYSIS.md  Metodologia perf/flamegraph
+data/
+  appearances.dat      Tibia 15.23 (não versionado)
+```
+
+Detalhes técnicos em [ARCHITECTURE.md](ARCHITECTURE.md). Protocolo, convenções e regras de teste em [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## Configuração
+
+### Servidor
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `<BOT_COUNT>` | 1000 | Número de bots |
+| `--host` | 127.0.0.1 | Host do game server |
+| `--game-port` | 7172 | Porta do game server |
+| `--login-url` | (obrigatório) | URL HTTP do login (AAC ou stub) |
+| `--appearances-dat` | — | Path para `appearances.dat` |
+
+### Contas
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--email-domain` | stressbot.com | Domínio das contas (formato: `0001@domain`) |
+| `--password` | test1234 | Senha das contas |
+| `--account-width` | 4 | Zero-padding do número da conta |
+
+### Behaviors
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--enable-walk` | false | Exploração (A*, escadas, teleports) |
+| `--enable-attack` | true | Auto-attack em monstros detectados |
+| `--enable-spell` | true | Cast de spells (area + single) |
+| `--enable-heal` | true | Auto-heal quando HP baixo |
+| `--enable-potions` | true | Uso de potions |
+| `--enable-chase` | true | Chase (caminhar até o alvo) |
+| `--enable-explore` | true | Exploração sistemática |
+| `--enable-chat` | false | Mensagens periódicas (ver Chat realista) |
+| `--enable-rune-use` | false | Uso de runa em combate (ver Runas) |
+| `--enable-buffs` | false | Ciclo de buff spells (ver Buffs) |
+
+### Timing
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--login-delay-ms` | 15 | Delay entre logins individuais |
+| `--burst-size` | 20 | Bots por burst de login |
+| `--burst-pause-ms` | 300 | Pausa entre bursts |
+| `--walk-interval-ms` | 2500 | Intervalo de walk (fallback) |
+| `--spell-interval-ms` | 8000 | Intervalo de cast de spell |
+| `--attack-scan-interval-ms` | 1500 | Intervalo de scan de ataque |
+| `--heal-interval-ms` | 2000 | Intervalo de check de heal |
+
+### Combate
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--heal-spell` | exura ico | Spell de cura |
+| `--attack-spell` | exori gran | Spell de combate (single bot ou fallback do pool) |
+| `--attack-spell-pool` | "" | CSV de spells de combate; bots fazem round-robin (`bot_index % len`). Vazio = todos usam `--attack-spell` |
+| `--spell-text` | exori mas | Spell de área |
+| `--heal-threshold` | 80 | HP% para trigger de heal |
+| `--mana-threshold` | 40 | Mana% para trigger de mana potion |
+| `--fight-mode` | 1 | 1=Offensive, 2=Balanced, 3=Defensive |
+| `--safe-fight` | true | Safe fight mode |
+| `--chase-range` | 12 | Range máximo de chase (tiles) |
+
+### Chat realista (60/30/10)
+
+Quando `--enable-chat=true` o bot fala periodicamente. Em `--chat-pool realistic` ele puxa de um pool com **60% mensagens não-spell**, **30% strings que começam com letra de spell mas não casam** (miss no scan do bucket), e **10% spells reais espalhadas em 26 buckets de primeiro caractere**. Exercita `Game::playerSaySpell → getInstantSpell` do Falcon — em particular o índice por primeiro caractere `FALCON_OPTIMIZED_SPELLS_FIRST_CHAR_INDEX`.
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--enable-chat` | false | Habilita o loop de chat |
+| `--chat-interval-ms` | 8000 | Intervalo entre mensagens (jitter ±20%) |
+| `--chat-pool` | static | `static` = string fixa (A/B). `realistic` = pool 60/30/10 |
+
+Métricas: `chats_nonspell`, `chats_letter_miss`, `chats_real_spell` (somam = `chats`).
+
+### Runas (USE_ON_CREATURE 0x84)
+
+Bots Knight em combate podem usar runas (sd / uh / hmm / gfb) periodicamente no alvo atual. Exercita `Spells::getRuneSpellByName` no servidor. Pré-requisito: rodar [`scripts/setup_runes.sql`](scripts/setup_runes.sql) para colocar 2000 runas no inventário de cada bot.
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--enable-rune-use` | false | Habilita uso de runa em combate |
+| `--rune-id` | 3155 | Sprite ID. 3155=sd, 3198=uh, 3191=hmm, 3174=gfb, 3175=avalanche |
+| `--rune-interval-ms` | 4000 | Cooldown entre runas |
+
+Métrica: `runes_used`.
+
+### Buffs (Knight)
+
+Cycle de spells de buff que populam `Creature::conditions` com tipos diversos (CONDITION_ATTRIBUTES, CONDITION_MAGICSHIELD, CONDITION_REGENERATION). Exercita `FALCON_OPTIMIZED_CONDITION_TYPE_BITSET`.
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--enable-buffs` | false | Habilita o cycle de buffs |
+| `--buff-pool` | "utito tempo,utamo vita,utura mas sio" | CSV de spells |
+| `--buff-interval-ms` | 60000 | Intervalo entre buffs |
+
+Métrica: `buffs_cast`.
+
+### Potions
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--health-potion-id` | 23375 | Client sprite ID (Supreme Health Potion) |
+| `--mana-potion-id` | 237 | Client sprite ID (Strong Mana Potion) |
+| `--potion-hp-threshold` | 50 | HP% para beber health potion |
+| `--potion-mana-threshold` | 40 | Mana% para beber mana potion |
+| `--potion-cooldown-ms` | 1000 | Cooldown mínimo entre potions |
+
+### Spectate-convergence (broadcast N²)
+
+Estressa o broadcast do engine parqueando N bots num único tile — cada pacote de combate é multiplexado para todos os spectators. Counters `spectator_*` crescem como `O(spectators × eventos de combate)`.
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--spectators` | 0 | Quantos bots (índices 1..=N) entram em modo spectator |
+| `--spectate-tile` | "" | Tile alvo formato `"x,y,z"`. Vazio = spawn natural |
+| `--spectator-idle-ms` | 30000 | Cadência (ms) do nudge ±1 tile (anti-AFK) |
+
+Exemplo — 50 spectators + 150 combatentes:
+
+```bash
+cargo run --release -- 200 \
+  --host 127.0.0.1 --game-port 7172 \
+  --login-url http://127.0.0.1:7777/login \
+  --appearances-dat data/appearances.dat \
+  --spectators 50 --spectate-tile "2110,49,5" --spectator-idle-ms 30000 \
+  --enable-walk --enable-attack --enable-spell \
+  --login-delay-ms 500 --burst-size 5 --burst-pause-ms 1000 \
+  --no-tui --duration 300
+```
+
+### Exploração compartilhada (TileAtlas)
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--shared-atlas` | true | Habilita o `TileAtlas` compartilhado entre bots. `--shared-atlas=false` volta ao comportamento per-bot pra A/B |
+| `--shared-atlas-stair-radius` | 60 | Raio (tiles) para busca de escada no atlas quando o viewport local não tem nenhuma |
+
+### Outros
+
+| Flag | Default | Descrição |
+|------|---------|-----------|
+| `--no-tui` | false | Modo headless (sem dashboard) |
+| `--duration` | 0 | Duração em segundos (0 = ilimitado) |
+| `--reconnect` | true | Auto-reconnect ao desconectar |
+| `--dashboard-interval-ms` | 1000 | Refresh do dashboard (ms) |
+
+## Dashboard
+
+TUI (ratatui + crossterm) com métricas em tempo real:
+
+- **Status:** In-World / Logged / Target, Disconnects, Reconnects
+- **Network:** Bandwidth (KB/s), Packets In/Out, Actions/s/Bot
+- **Vitals:** HP%/Mana% médios
+- **Engagement:** % atacando, % recebendo dano
+- **Combat:** Attacks, Spells, Heals, Potions, Chase Walks
+- **Ping RTT:** Avg, Last, Max (ms)
+- **Tracking:** Monsters rastreados, CPU%, RAM
+- **Exploration:** Tiles parsed, A* success%, Floor changes, Max distance
+
+Controles: `q` ou `Esc` para sair, `Ctrl+C` para shutdown graceful.
+
+## Scripts auxiliares
+
+Os scripts em `scripts/` (setup de DB, distribuição de bots, profiling) podem ser ajustados por variáveis de ambiente:
+
+| Variável | Default | Uso |
+|----------|---------|-----|
+| `PROJECTS_ROOT` | `$HOME/projects` | Pasta que contém este repo |
+| `SERVER_SRC` | `$HOME/projects/canary` | Código-fonte do servidor Canary (scripts de profiling) |
+| `DATAPACK_DIR` | `$HOME/projects/canary` | Pasta do datapack (`data-canary` / `data-otservbr-global`) |
+| `DB_USER` / `DB_PASS` | `canary` / `canary` | Credenciais do MySQL local do datapack |
+| `LOGIN_PROC` | `login` | Nome do processo do login server (`server_profile.sh`) |
+
+## Roadmap
+
+Ver [PLAN.md](PLAN.md).
+
+## Licença
+
+Distribuído sob a [GNU General Public License v3.0](LICENSE).
+
+Tibia é marca registrada da CipSoft GmbH. Este projeto não é afiliado à CipSoft e não distribui nenhum arquivo do cliente.

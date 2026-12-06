@@ -1,0 +1,46 @@
+#!/bin/bash
+# distribute_bots_otservbr.sh — random distribution bots para otservbr-global map no WSL
+set -e
+DP=${DATAPACK_DIR:-$HOME/projects/canary}
+SOCK=/run/mysqld/mysqld.sock
+USER="${DB_USER:-canary}"
+PASS="${DB_PASS:-canary}"
+DB=canary
+
+TMP=$(mktemp)
+grep -hoE 'centerx="[0-9]+" centery="[0-9]+" centerz="[0-9]+"' \
+  "$DP/data-otservbr-global/world/otservbr-monster.xml" \
+  "$DP/data-otservbr-global/world/custom/"*-monster.xml 2>/dev/null \
+  | sed -E 's/centerx="([0-9]+)" centery="([0-9]+)" centerz="([0-9]+)"/\1 \2 \3/' \
+  > "$TMP"
+TOTAL_SPOTS=$(wc -l < "$TMP")
+echo "total_spawn_spots=$TOTAL_SPOTS"
+
+IDS=$(mysql -S "$SOCK" -u "$USER" -p"$PASS" "$DB" -NBe "SELECT id FROM players WHERE name LIKE 'StressBot%' ORDER BY id")
+BOT_COUNT=$(echo "$IDS" | wc -l)
+echo "stress_bots=$BOT_COUNT"
+
+SHUF=$(shuf -r -n "$BOT_COUNT" "$TMP")
+SQL=$(mktemp)
+{
+  echo "START TRANSACTION;"
+  paste -d' ' <(echo "$IDS") <(echo "$SHUF") | while read ID X Y Z; do
+    echo "UPDATE players SET posx=$X, posy=$Y, posz=$Z WHERE id=$ID;"
+  done
+  echo "COMMIT;"
+} > "$SQL"
+
+echo "applying $(wc -l < $SQL) SQL lines..."
+mysql -S "$SOCK" -u "$USER" -p"$PASS" "$DB" < "$SQL" 2>&1 | tail -3
+
+mysql -S "$SOCK" -u "$USER" -p"$PASS" "$DB" -e "
+  SELECT
+    COUNT(*) as total,
+    COUNT(DISTINCT CONCAT(posx,',',posy,',',posz)) as unique_spots,
+    MIN(posx) as min_x, MAX(posx) as max_x,
+    MIN(posy) as min_y, MAX(posy) as max_y,
+    MIN(posz) as min_z, MAX(posz) as max_z
+  FROM players WHERE name LIKE 'StressBot%';
+"
+
+rm -f "$TMP" "$SQL"
