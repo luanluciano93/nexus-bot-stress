@@ -114,7 +114,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         };
 
     println!("========================================");
-    println!("  Nexus Bot Stress v1.0.0");
+    println!("  Nexus Bot Stress v{}", env!("CARGO_PKG_VERSION"));
     println!("  Protocol: Tibia {}", config.client_version_string);
     println!("========================================");
     println!(
@@ -778,7 +778,8 @@ async fn run_dashboard(
             let title = Paragraph::new(Line::from(vec![
                 Span::styled(
                     format!(
-                        " Nexus Bot Stress v1.0.0 — Tibia {} ",
+                        " Nexus Bot Stress v{} — Tibia {} ",
+                        env!("CARGO_PKG_VERSION"),
                         config.client_version_string
                     ),
                     Style::default()

@@ -5,6 +5,23 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+## [1.0.1] - 2026-12-06
+
+### Adicionado
+
+- Flag `--version` (`-V`)
+
+### Alterado
+
+- Dependências atualizadas: `ratatui` 0.30, `crossterm` 0.29, `rand` 0.10 e `console-subscriber` 0.5
+- Removidas dependências não usadas (`rsa`, `num-traits`, `serde`); o RSA do login já era implementado com `num-bigint`. Isso elimina o alerta de segurança RUSTSEC-2023-0071 do crate `rsa`
+- A versão exibida no banner e no dashboard agora vem do `Cargo.toml`
+
+### Corrigido
+
+- Notas do release agora são extraídas corretamente do CHANGELOG
+- CI: job de versão mínima do Rust (MSRV 1.88) não é mais quebrado pelo Dependabot
+
 ## [1.0.0] - 2026-12-06
 
 Primeiro release público.
@@ -22,5 +39,6 @@ Primeiro release público.
 - Scripts SQL de setup de contas, equipamento, potions e runas
 - Binários pré-compilados para Linux x86_64, Windows x86_64 e macOS (Apple Silicon)
 
-[Não lançado]: https://github.com/luanluciano93/nexus-bot-stress/compare/v1.0.0...HEAD
+[Não lançado]: https://github.com/luanluciano93/nexus-bot-stress/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/luanluciano93/nexus-bot-stress/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/luanluciano93/nexus-bot-stress/releases/tag/v1.0.0

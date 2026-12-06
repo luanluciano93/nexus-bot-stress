@@ -1,6 +1,6 @@
 [package]
 name = "nexus-bot-stress"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.88"
 description = "Nexus Bot Stress - High-performance stress test for Canary/OpenTibiaBR servers (Tibia 15.23)"

@@ -3,7 +3,12 @@ use clap::Parser;
 #[derive(Parser, Clone)]
 #[command(
     name = "nexus-bot-stress",
-    about = "Nexus Bot Stress v1.0.0 — Stress test for Canary/OpenTibiaBR servers (Tibia 15.23)"
+    version,
+    about = concat!(
+        "Nexus Bot Stress v",
+        env!("CARGO_PKG_VERSION"),
+        " — Stress test for Canary/OpenTibiaBR servers (Tibia 15.23)"
+    )
 )]
 pub struct BotConfig {
     /// Number of bots to launch
