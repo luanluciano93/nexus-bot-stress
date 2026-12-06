@@ -1,0 +1,16 @@
+changelog:
+  exclude:
+    labels: [ignore-for-release]
+  categories:
+    - title: Novidades
+      labels: [enhancement, feature]
+    - title: Correções
+      labels: [bug, fix]
+    - title: Performance
+      labels: [performance]
+    - title: Documentação
+      labels: [documentation]
+    - title: Dependências
+      labels: [dependencies]
+    - title: Outras mudanças
+      labels: ["*"]
