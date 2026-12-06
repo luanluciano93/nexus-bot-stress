@@ -16,7 +16,7 @@ pr_labels = ["release"]
 # Só prepara release quando há mudança que afeta quem usa o bot.
 # ci:, docs:, chore:, style: e test: entram no próximo release, mas sozinhos
 # não disparam um.
-release_commits = "^(feat|fix|perf|refactor)(\(.+\))?!?:"
+release_commits = '^(feat|fix|perf|refactor)(\(.+\))?!?:'
 
 [changelog]
 # O cabeçalho existente do CHANGELOG.md é preservado; novas versões entram
@@ -39,7 +39,7 @@ commit_parsers = [
     { message = "^perf", group = "<!-- 2 -->Performance" },
     { message = "^refactor", group = "<!-- 3 -->Alterado" },
     { message = "^revert", group = "<!-- 4 -->Revertido" },
-    { message = "^chore\(deps\)", group = "<!-- 5 -->Dependências" },
+    { message = '^chore\(deps\)', group = "<!-- 5 -->Dependências" },
     { message = "^docs", group = "<!-- 6 -->Documentação" },
     { message = "^chore: release", skip = true },
     { message = "^release", skip = true },
