@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, AtomicU8, O
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rand::{rngs::StdRng, Rng, SeedableRng};
+use rand::{rngs::StdRng, Rng, RngExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::Mutex;
@@ -155,16 +155,25 @@ enum ChatCategory {
 /// Returns the message + the category it came from so the caller can
 /// increment the matching metric bucket.
 fn pick_realistic_chat<R: Rng>(rng: &mut R) -> (&'static str, ChatCategory) {
-    let roll = rng.gen_range(0..100);
+    let roll = rng.random_range(0..100);
     if roll < 60 {
         let pool = CHAT_POOL_NONSPELL;
-        (pool[rng.gen_range(0..pool.len())], ChatCategory::NonSpell)
+        (
+            pool[rng.random_range(0..pool.len())],
+            ChatCategory::NonSpell,
+        )
     } else if roll < 90 {
         let pool = CHAT_POOL_LETTER_MISS;
-        (pool[rng.gen_range(0..pool.len())], ChatCategory::LetterMiss)
+        (
+            pool[rng.random_range(0..pool.len())],
+            ChatCategory::LetterMiss,
+        )
     } else {
         let pool = CHAT_POOL_REAL_SPELL;
-        (pool[rng.gen_range(0..pool.len())], ChatCategory::RealSpell)
+        (
+            pool[rng.random_range(0..pool.len())],
+            ChatCategory::RealSpell,
+        )
     }
 }
 
@@ -733,8 +742,8 @@ impl TibiaBot {
         ]);
         let random_byte = challenge_msg[10];
 
-        let mut rng = StdRng::from_entropy();
-        let xtea_key: [u32; 4] = [rng.gen(), rng.gen(), rng.gen(), rng.gen()];
+        let mut rng = rand::make_rng::<StdRng>();
+        let xtea_key: [u32; 4] = [rng.random(), rng.random(), rng.random(), rng.random()];
 
         // Last chance to bail before we send the RSA login packet. Once the
         // server has the login packet it will commit a player session that
@@ -2087,7 +2096,7 @@ impl TibiaBot {
         cancel: &CancellationToken,
     ) {
         // Stagger: bot_index * 200ms + random jitter
-        let stagger = self.bot_index as u64 * 200 + rng.gen_range(0..500);
+        let stagger = self.bot_index as u64 * 200 + rng.random_range(0..500);
         let delay = base_delay_ms + stagger;
         tokio::select! {
             _ = sleep(Duration::from_millis(delay)) => {}
@@ -2123,7 +2132,7 @@ impl TibiaBot {
         client_seq: &Arc<AtomicU32>,
         cancel: &CancellationToken,
     ) -> Result<(), BoxError> {
-        let mut rng = StdRng::from_entropy();
+        let mut rng = rand::make_rng::<StdRng>();
         self.wait_grace_and_stagger(100, &mut rng, cancel).await;
 
         // Spectate-convergence: spectators never walk/attack/cast — they only
@@ -2608,7 +2617,7 @@ impl TibiaBot {
                                 // monster on the destination). 0xB5 walk_cancelled handler will
                                 // bump blocked_walks — that's fine, the goal is to FIRE the path.
                                 let dirs = [0x65u8, 0x66u8, 0x67u8, 0x68u8];
-                                let opcode = dirs[rng.gen_range(0..4)];
+                                let opcode = dirs[rng.random_range(0..4)];
                                 self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
                                     .await?;
                                 self.metrics.inc_strafes();
@@ -2882,7 +2891,7 @@ impl TibiaBot {
                 && last_spectator_say.elapsed()
                     >= Duration::from_millis(self.config.stress_spectators_interval_ms)
             {
-                let idx = rng.gen_range(0..spectator_say_pool.len());
+                let idx = rng.random_range(0..spectator_say_pool.len());
                 let text = spectator_say_pool[idx];
                 self.say_spell(text, xtea_key, writer, client_seq).await?;
                 self.metrics.inc_spectator_says();
@@ -3090,7 +3099,7 @@ impl TibiaBot {
                 };
                 step_counter = step_counter.wrapping_add(1);
                 // Tiny jitter so 1000 spectators don't nudge in lockstep.
-                let jitter_ms = rng.gen_range(0..200);
+                let jitter_ms = rng.random_range(0..200);
                 tokio::select! {
                     _ = sleep(Duration::from_millis(jitter_ms)) => {}
                     _ = cancel.cancelled() => return Ok(()),
@@ -3117,7 +3126,7 @@ impl TibiaBot {
             cancel.cancelled().await;
             return Ok(());
         }
-        let mut rng = StdRng::from_entropy();
+        let mut rng = rand::make_rng::<StdRng>();
         self.wait_grace_and_stagger(100, &mut rng, cancel).await;
 
         let use_explore = self.config.enable_explore && self.item_db.is_some();
@@ -3164,14 +3173,14 @@ impl TibiaBot {
                 let walks: [u8; 4] = [0x65, 0x66, 0x67, 0x68];
                 let last_dir = self.state.last_walk_dir.load(Ordering::Relaxed);
                 let steps = self.state.walk_steps_in_dir.load(Ordering::Relaxed);
-                let dir = if steps < rng.gen_range(3..=6) {
-                    let roll: u8 = rng.gen_range(0..10);
+                let dir = if steps < rng.random_range(3..=6) {
+                    let roll: u8 = rng.random_range(0..10);
                     if roll < 7 {
                         last_dir
                     } else {
                         let idx = walks.iter().position(|&w| w == last_dir).unwrap_or(0);
                         let off = if roll < 9 {
-                            if rng.gen_bool(0.5) {
+                            if rng.random_bool(0.5) {
                                 1
                             } else {
                                 3
@@ -3183,7 +3192,7 @@ impl TibiaBot {
                     }
                 } else {
                     let idx = walks.iter().position(|&w| w == last_dir).unwrap_or(0);
-                    [walks[(idx + 1) % 4], walks[(idx + 3) % 4]][rng.gen_range(0..2)]
+                    [walks[(idx + 1) % 4], walks[(idx + 3) % 4]][rng.random_range(0..2)]
                 };
                 self.state.last_walk_dir.store(dir, Ordering::Relaxed);
                 self.send_game_packet(writer, xtea_key, client_seq, &[dir])
@@ -3330,11 +3339,11 @@ impl TibiaBot {
         if !self.config.enable_chat {
             return Ok(());
         }
-        let mut rng = StdRng::from_entropy();
-        sleep(Duration::from_millis(rng.gen_range(500..4000))).await;
+        let mut rng = rand::make_rng::<StdRng>();
+        sleep(Duration::from_millis(rng.random_range(500..4000))).await;
 
         loop {
-            let jitter = rng.gen_range(0..=(self.config.chat_interval_ms / 5));
+            let jitter = rng.random_range(0..=(self.config.chat_interval_ms / 5));
             let delay = self.config.chat_interval_ms + jitter - self.config.chat_interval_ms / 10;
             tokio::select! {
                 _ = sleep(Duration::from_millis(delay)) => {}
@@ -3509,7 +3518,7 @@ impl TibiaBot {
             cancel.cancelled().await;
             return Ok(());
         }
-        let mut rng = StdRng::from_entropy();
+        let mut rng = rand::make_rng::<StdRng>();
         self.wait_grace_and_stagger(500, &mut rng, cancel).await;
 
         loop {
@@ -3519,7 +3528,7 @@ impl TibiaBot {
             } else {
                 self.config.heal_interval_ms
             };
-            let jitter = rng.gen_range(0..=(base_delay / 5));
+            let jitter = rng.random_range(0..=(base_delay / 5));
             tokio::select! {
                 _ = sleep(Duration::from_millis(base_delay + jitter - base_delay / 10)) => {}
                 _ = cancel.cancelled() => return Ok(()),
@@ -3665,7 +3674,7 @@ impl TibiaBot {
             cancel.cancelled().await;
             return Ok(());
         }
-        let mut rng = StdRng::from_entropy();
+        let mut rng = rand::make_rng::<StdRng>();
         self.wait_grace_and_stagger(1000, &mut rng, cancel).await;
 
         loop {
@@ -3679,7 +3688,7 @@ impl TibiaBot {
             } else {
                 self.config.attack_scan_interval_ms
             };
-            let jitter = rng.gen_range(0..=(base_delay / 5));
+            let jitter = rng.random_range(0..=(base_delay / 5));
             let delay = base_delay + jitter - base_delay / 10;
             tokio::select! {
                 _ = sleep(Duration::from_millis(delay)) => {}

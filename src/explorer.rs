@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use rand::Rng;
+use rand::{Rng, RngExt};
 
 use crate::map::{self, LocalMap, Position};
 use crate::tile_atlas::TileAtlas;
@@ -1376,7 +1376,7 @@ pub fn find_frontier_target(
         } else {
             1
         };
-        let idx = rng.gen_range(0..valid);
+        let idx = rng.random_range(0..valid);
         let (_, x, y) = top[idx];
         return Some(Position { x, y, z: current.z });
     }
@@ -1771,17 +1771,17 @@ fn find_escape_direction(
 
     // Pick from best available category
     if !free.is_empty() {
-        return free[rng.gen_range(0..free.len())];
+        return free[rng.random_range(0..free.len())];
     }
     if !unknown.is_empty() {
-        return unknown[rng.gen_range(0..unknown.len())];
+        return unknown[rng.random_range(0..unknown.len())];
     }
     if !maybe_free.is_empty() {
-        return maybe_free[rng.gen_range(0..maybe_free.len())];
+        return maybe_free[rng.random_range(0..maybe_free.len())];
     }
 
     // Absolute last resort: try any cardinal
-    [0x65, 0x66, 0x67, 0x68][rng.gen_range(0..4)]
+    [0x65, 0x66, 0x67, 0x68][rng.random_range(0..4)]
 }
 
 /// Check if there's at least one creature on an adjacent tile (cardinal + diagonal).
