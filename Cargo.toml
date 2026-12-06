@@ -2,6 +2,7 @@
 name = "nexus-bot-stress"
 version = "1.0.0"
 edition = "2021"
+rust-version = "1.88"
 description = "Nexus Bot Stress - High-performance stress test for Canary/OpenTibiaBR servers (Tibia 15.23)"
 license = "GPL-3.0-only"
 repository = "https://github.com/luanluciano93/nexus-bot-stress"

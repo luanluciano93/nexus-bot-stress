@@ -1,7 +1,10 @@
 use clap::Parser;
 
 #[derive(Parser, Clone)]
-#[command(name = "nexus-bot-stress", about = "Nexus Bot Stress v1.0.0 — Stress test for Canary/OpenTibiaBR servers (Tibia 15.23)")]
+#[command(
+    name = "nexus-bot-stress",
+    about = "Nexus Bot Stress v1.0.0 — Stress test for Canary/OpenTibiaBR servers (Tibia 15.23)"
+)]
 pub struct BotConfig {
     /// Number of bots to launch
     #[arg(default_value = "1000")]
@@ -215,7 +218,6 @@ pub struct BotConfig {
     // do NOT walk, attack, cast, heal, or use potions once parked; they only
     // reply to pings and optionally nudge ±1 tile to avoid the AFK kick.
     // =========================================================================
-
     /// Number of bots (indices 1..=N) that should run in spectator mode.
     /// Default 0 = feature disabled, all bots behave normally.
     #[arg(long, default_value_t = 0)]
@@ -244,7 +246,6 @@ pub struct BotConfig {
     // spreads the load across multiple buckets and is what the index is
     // actually designed to accelerate.
     // =========================================================================
-
     /// Chat pool mode. `static` keeps the legacy single-string behaviour for
     /// A/B comparisons. `realistic` rotates a randomized pool (60% non-spell,
     /// 30% spell-letter-miss, 10% real spells across all 26 first-char buckets).
@@ -256,7 +257,6 @@ pub struct BotConfig {
     // exercised with multiple distinct strings (each landing in different
     // bucket scans) instead of every bot hitting the same hash entry.
     // =========================================================================
-
     /// Comma-separated pool of attack spells to rotate across bots
     /// (round-robin by `bot_index % pool.len()`). When empty, all bots use
     /// `--attack-spell` (legacy single-spell behaviour).
@@ -269,7 +269,6 @@ pub struct BotConfig {
     // patch also accelerates in PR #15. Without this flag the runes index
     // never sees a lookup, since bots only use `say` packets for spells.
     // =========================================================================
-
     /// Enable bots to USE_ON_CREATURE (opcode 0x84) a rune item against the
     /// current attack target periodically. Requires the rune to be in
     /// inventory (see `scripts/setup_runes.sql`).
@@ -293,7 +292,6 @@ pub struct BotConfig {
     // (PR #6) which replaces a linear scan over the active conditions list
     // with a single 64-bit bitmask check.
     // =========================================================================
-
     /// Enable periodic buff spell casts (Knight defaults: utito tempo / utamo
     /// vita / utura mas sio). Bots cycle through `--buff-pool` round-robin.
     #[arg(long, default_value_t = false)]
@@ -318,7 +316,6 @@ pub struct BotConfig {
     //   - LocalMap re-parse + creature tracking churn
     //   - SRT impact of mixing high-frequency walk + attack on same socket
     // =========================================================================
-
     /// Enable random 1-tile strafing while adjacent to a target (between
     /// attack ticks). Exercises walk path concurrently with combat.
     #[arg(long, default_value_t = false)]
@@ -342,7 +339,6 @@ pub struct BotConfig {
     // bots already exercise SAY/spell/heal/attack/rune/buff but never
     // touch the container code path which is heavily used by real players.
     // =========================================================================
-
     /// Enable periodic container open/close cycle.
     #[arg(long, default_value_t = false)]
     pub enable_container: bool,
@@ -365,7 +361,6 @@ pub struct BotConfig {
     // sends it back via TALKTYPE_LOOK message. Different code path from
     // SAY/USE_ITEM/USE_ON_CREATURE — covers a gap identified in sessao 13.
     // =========================================================================
-
     /// Enable periodic look-at action (opcode 0x8C).
     #[arg(long, default_value_t = false)]
     pub enable_look: bool,
@@ -391,7 +386,6 @@ pub struct BotConfig {
     // Com 3000 bots @ 2 say/sec = 6000 spectator gathers/sec, esperado
     // amplificar em pelo menos 5x.
     // =========================================================================
-
     /// Enable high-frequency SAY spam para forcar Spectators::find no servidor.
     #[arg(long, default_value_t = false)]
     pub stress_spectators: bool,
@@ -415,10 +409,7 @@ impl BotConfig {
         }
         let parts: Vec<&str> = raw.split(',').map(str::trim).collect();
         if parts.len() != 3 {
-            return Err(format!(
-                "--spectate-tile expects \"x,y,z\", got {:?}",
-                raw
-            ));
+            return Err(format!("--spectate-tile expects \"x,y,z\", got {:?}", raw));
         }
         let x: u16 = parts[0]
             .parse()

@@ -3,7 +3,6 @@
 /// The client encrypts a 128-byte block using the server's public key.
 /// The server decrypts using its private key.
 /// For stress bots, we only need **encryption** with the public key.
-
 use num_bigint::BigUint;
 
 /// Standard OpenTibia / Canary RSA public key parameters.
@@ -73,6 +72,10 @@ mod tests {
         let q = CANARY_RSA_Q.parse::<BigUint>().unwrap();
         let n = &p * &q;
         let n_bytes = n.to_bytes_be();
-        assert_eq!(n_bytes.len(), 128, "RSA modulus should be 1024 bits (128 bytes)");
+        assert_eq!(
+            n_bytes.len(),
+            128,
+            "RSA modulus should be 1024 bits (128 bytes)"
+        );
     }
 }

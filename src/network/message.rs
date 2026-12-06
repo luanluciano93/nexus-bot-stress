@@ -1,4 +1,4 @@
-/// Network message helpers for reading and writing Tibia protocol packets.
+//! Network message helpers for reading and writing Tibia protocol packets.
 
 // =============================================================================
 // OutputMessage - builds outgoing packets
@@ -10,7 +10,9 @@ pub struct OutputMessage {
 
 impl OutputMessage {
     pub fn new() -> Self {
-        Self { buf: Vec::with_capacity(256) }
+        Self {
+            buf: Vec::with_capacity(256),
+        }
     }
 
     pub fn add_u8(&mut self, v: u8) {
@@ -65,7 +67,11 @@ pub struct InputMessage {
 impl InputMessage {
     pub fn new(data: Vec<u8>) -> Self {
         let end = data.len();
-        Self { buf: data, pos: 0, end }
+        Self {
+            buf: data,
+            pos: 0,
+            end,
+        }
     }
 
     pub fn from_slice(data: &[u8], start: usize, end: usize) -> Self {
@@ -77,11 +83,15 @@ impl InputMessage {
     }
 
     pub fn remaining(&self) -> usize {
-        if self.pos >= self.end { 0 } else { self.end - self.pos }
+        self.end.saturating_sub(self.pos)
     }
 
     pub fn remaining_bytes(&self) -> &[u8] {
-        if self.pos >= self.end { &[] } else { &self.buf[self.pos..self.end] }
+        if self.pos >= self.end {
+            &[]
+        } else {
+            &self.buf[self.pos..self.end]
+        }
     }
 
     pub fn position(&self) -> usize {

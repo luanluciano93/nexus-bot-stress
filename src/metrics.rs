@@ -59,27 +59,27 @@ impl ErrorCategory {
     /// Short label for the summary printer.
     pub fn label(self) -> &'static str {
         match self {
-            ErrorCategory::LoginHttp5xx        => "login_http_5xx",
-            ErrorCategory::LoginHttp429        => "login_http_429",
-            ErrorCategory::LoginHttpAuth       => "login_http_auth",
-            ErrorCategory::LoginHttpOther      => "login_http_other",
-            ErrorCategory::LoginAlreadyOnline  => "login_already_online",
-            ErrorCategory::LoginRateLimited    => "login_rate_limited",
+            ErrorCategory::LoginHttp5xx => "login_http_5xx",
+            ErrorCategory::LoginHttp429 => "login_http_429",
+            ErrorCategory::LoginHttpAuth => "login_http_auth",
+            ErrorCategory::LoginHttpOther => "login_http_other",
+            ErrorCategory::LoginAlreadyOnline => "login_already_online",
+            ErrorCategory::LoginRateLimited => "login_rate_limited",
             ErrorCategory::LoginAccountInvalid => "login_account_invalid",
-            ErrorCategory::LoginServerOther    => "login_server_other",
-            ErrorCategory::TcpConnectTimeout   => "tcp_connect_timeout",
-            ErrorCategory::TcpConnectRefused   => "tcp_connect_refused",
-            ErrorCategory::TcpConnectOther     => "tcp_connect_other",
-            ErrorCategory::HandshakeEof        => "handshake_eof",
-            ErrorCategory::HandshakeTimeout    => "handshake_timeout",
-            ErrorCategory::GameAlreadyLogged   => "game_already_logged",
-            ErrorCategory::GameLoginOther      => "game_login_other",
-            ErrorCategory::ResetInWorld        => "reset_in_world",
-            ErrorCategory::PacketDecrypt       => "packet_decrypt",
-            ErrorCategory::SessionStuck        => "session_stuck",
-            ErrorCategory::SessionVoidPos      => "session_void_pos",
-            ErrorCategory::SessionNoProgress   => "session_no_progress",
-            ErrorCategory::ZlibDecompress      => "zlib_decompress",
+            ErrorCategory::LoginServerOther => "login_server_other",
+            ErrorCategory::TcpConnectTimeout => "tcp_connect_timeout",
+            ErrorCategory::TcpConnectRefused => "tcp_connect_refused",
+            ErrorCategory::TcpConnectOther => "tcp_connect_other",
+            ErrorCategory::HandshakeEof => "handshake_eof",
+            ErrorCategory::HandshakeTimeout => "handshake_timeout",
+            ErrorCategory::GameAlreadyLogged => "game_already_logged",
+            ErrorCategory::GameLoginOther => "game_login_other",
+            ErrorCategory::ResetInWorld => "reset_in_world",
+            ErrorCategory::PacketDecrypt => "packet_decrypt",
+            ErrorCategory::SessionStuck => "session_stuck",
+            ErrorCategory::SessionVoidPos => "session_void_pos",
+            ErrorCategory::SessionNoProgress => "session_no_progress",
+            ErrorCategory::ZlibDecompress => "zlib_decompress",
         }
     }
 }
@@ -88,11 +88,17 @@ impl ErrorCategory {
 /// Case-insensitive substring matching. Unknown strings map to `LoginServerOther`.
 pub fn classify_login_server_error(reason: &str) -> ErrorCategory {
     let lower = reason.to_ascii_lowercase();
-    if lower.contains("already") && (lower.contains("logged") || lower.contains("online") || lower.contains("connected")) {
+    if lower.contains("already")
+        && (lower.contains("logged") || lower.contains("online") || lower.contains("connected"))
+    {
         ErrorCategory::LoginAlreadyOnline
     } else if lower.contains("rate") || lower.contains("too many") || lower.contains("throttl") {
         ErrorCategory::LoginRateLimited
-    } else if lower.contains("invalid") || lower.contains("incorrect") || lower.contains("wrong") || lower.contains("password") {
+    } else if lower.contains("invalid")
+        || lower.contains("incorrect")
+        || lower.contains("wrong")
+        || lower.contains("password")
+    {
         ErrorCategory::LoginAccountInvalid
     } else {
         ErrorCategory::LoginServerOther
@@ -258,11 +264,26 @@ impl BotMetrics {
             net_latency_last_us: AtomicU64::new(0),
             login_failure_reasons: Mutex::new(HashMap::new()),
             error_buckets: [
-                AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0),
-                AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0),
-                AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0),
-                AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0),
-                AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
+                AtomicU64::new(0),
                 AtomicU64::new(0),
             ],
             spectator_bots_at_target: AtomicU64::new(0),
@@ -286,22 +307,27 @@ impl BotMetrics {
 
     #[inline]
     pub fn inc_spectator_at_target(&self) {
-        self.spectator_bots_at_target.fetch_add(1, Ordering::Relaxed);
+        self.spectator_bots_at_target
+            .fetch_add(1, Ordering::Relaxed);
     }
     #[inline]
     pub fn dec_spectator_at_target(&self) {
         // Spectators leaving their parked tile (reconnect, forced recovery, etc.)
         // decrement the gauge so the summary never overcounts "bots currently parked".
-        self.spectator_bots_at_target.fetch_sub(1, Ordering::Relaxed);
+        self.spectator_bots_at_target
+            .fetch_sub(1, Ordering::Relaxed);
     }
     #[inline]
     pub fn add_spectator_packet(&self, bytes: u64) {
-        self.spectator_packets_rx_total.fetch_add(1, Ordering::Relaxed);
-        self.spectator_bytes_rx_total.fetch_add(bytes, Ordering::Relaxed);
+        self.spectator_packets_rx_total
+            .fetch_add(1, Ordering::Relaxed);
+        self.spectator_bytes_rx_total
+            .fetch_add(bytes, Ordering::Relaxed);
     }
     #[inline]
     pub fn inc_spectator_creature_broadcast(&self) {
-        self.spectator_creature_broadcasts_seen.fetch_add(1, Ordering::Relaxed);
+        self.spectator_creature_broadcasts_seen
+            .fetch_add(1, Ordering::Relaxed);
     }
     #[inline]
     pub fn inc_spectator_effect(&self) {
@@ -309,7 +335,8 @@ impl BotMetrics {
     }
     #[inline]
     pub fn inc_spectator_text_message(&self) {
-        self.spectator_text_messages_seen.fetch_add(1, Ordering::Relaxed);
+        self.spectator_text_messages_seen
+            .fetch_add(1, Ordering::Relaxed);
     }
     #[inline]
     pub fn inc_chat_nonspell(&self) {
@@ -399,67 +426,128 @@ impl BotMetrics {
     }
 
     #[inline]
-    pub fn inc_sent(&self) { self.sent.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_pingbacks(&self) { self.pingbacks.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_walks(&self) { self.walks.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_chats(&self) { self.chats.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_spells(&self) { self.spells.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_attacks(&self) { self.attacks.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_heals(&self) { self.heals.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_reconnects(&self) { self.reconnects.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_disconnects(&self) { self.disconnects.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_packets_in(&self) { self.packets_in.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn add_bytes_in(&self, n: i64) { self.bytes_in.fetch_add(n, Ordering::Relaxed); }
-    #[inline]
-    pub fn add_bytes_out(&self, n: i64) { self.bytes_out.fetch_add(n, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_login_successes(&self) { self.login_successes.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_in_world_events(&self) { self.in_world_events.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_floor_changes(&self) { self.floor_changes.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_teleports(&self) { self.teleports.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn add_tiles_parsed(&self, n: u64) { self.tiles_parsed.fetch_add(n, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_pathfind_attempts(&self) { self.pathfind_attempts.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_pathfind_success(&self) { self.pathfind_success.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_damage_taken(&self) { self.damage_taken_events.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_damage_dealt(&self) { self.damage_dealt_events.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_monsters_targeted(&self) { self.monsters_targeted.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_chase_walks(&self) { self.chase_walks.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_potions_used(&self) { self.potions_used.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_creature_moves(&self) { self.creature_moves_parsed.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_creature_map_hits(&self) { self.creature_map_hits.fetch_add(1, Ordering::Relaxed); }
-    pub fn inc_creatures_detected(&self) { self.creatures_detected.fetch_add(1, Ordering::Relaxed); }
-    #[inline]
-    pub fn inc_blocked_walks(&self) { self.blocked_walks.fetch_add(1, Ordering::Relaxed); }
-    pub fn update_max_distance(&self, dist: u32) {
-        self.max_distance_from_spawn.fetch_max(dist, Ordering::Relaxed);
+    pub fn inc_sent(&self) {
+        self.sent.fetch_add(1, Ordering::Relaxed);
     }
     #[inline]
-    pub fn inc_unique_positions(&self) { self.unique_positions.fetch_add(1, Ordering::Relaxed); }
+    pub fn inc_pingbacks(&self) {
+        self.pingbacks.fetch_add(1, Ordering::Relaxed);
+    }
     #[inline]
-    pub fn inc_exploration_resets(&self) { self.exploration_resets.fetch_add(1, Ordering::Relaxed); }
+    pub fn inc_walks(&self) {
+        self.walks.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_chats(&self) {
+        self.chats.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_spells(&self) {
+        self.spells.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_attacks(&self) {
+        self.attacks.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_heals(&self) {
+        self.heals.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_reconnects(&self) {
+        self.reconnects.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_disconnects(&self) {
+        self.disconnects.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_packets_in(&self) {
+        self.packets_in.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn add_bytes_in(&self, n: i64) {
+        self.bytes_in.fetch_add(n, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn add_bytes_out(&self, n: i64) {
+        self.bytes_out.fetch_add(n, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_login_successes(&self) {
+        self.login_successes.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_in_world_events(&self) {
+        self.in_world_events.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_floor_changes(&self) {
+        self.floor_changes.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_teleports(&self) {
+        self.teleports.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn add_tiles_parsed(&self, n: u64) {
+        self.tiles_parsed.fetch_add(n, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_pathfind_attempts(&self) {
+        self.pathfind_attempts.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_pathfind_success(&self) {
+        self.pathfind_success.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_damage_taken(&self) {
+        self.damage_taken_events.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_damage_dealt(&self) {
+        self.damage_dealt_events.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_monsters_targeted(&self) {
+        self.monsters_targeted.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_chase_walks(&self) {
+        self.chase_walks.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_potions_used(&self) {
+        self.potions_used.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_creature_moves(&self) {
+        self.creature_moves_parsed.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_creature_map_hits(&self) {
+        self.creature_map_hits.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_creatures_detected(&self) {
+        self.creatures_detected.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_blocked_walks(&self) {
+        self.blocked_walks.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn update_max_distance(&self, dist: u32) {
+        self.max_distance_from_spawn
+            .fetch_max(dist, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_unique_positions(&self) {
+        self.unique_positions.fetch_add(1, Ordering::Relaxed);
+    }
+    #[inline]
+    pub fn inc_exploration_resets(&self) {
+        self.exploration_resets.fetch_add(1, Ordering::Relaxed);
+    }
 
     /// Record Server Response Time (time between sending and receiving 0x1E).
     pub fn record_srt(&self, us: u64) {
@@ -469,7 +557,10 @@ impl BotMetrics {
         let mut current = self.srt_max_us.load(Ordering::Relaxed);
         while us > current {
             match self.srt_max_us.compare_exchange_weak(
-                current, us, Ordering::Relaxed, Ordering::Relaxed,
+                current,
+                us,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
             ) {
                 Ok(_) => break,
                 Err(v) => current = v,
@@ -479,7 +570,9 @@ impl BotMetrics {
 
     pub fn avg_srt_ms(&self) -> f64 {
         let count = self.srt_count.load(Ordering::Relaxed);
-        if count == 0 { return 0.0; }
+        if count == 0 {
+            return 0.0;
+        }
         self.srt_sum_us.load(Ordering::Relaxed) as f64 / count as f64 / 1000.0
     }
 
@@ -499,7 +592,10 @@ impl BotMetrics {
         let mut current = self.net_latency_max_us.load(Ordering::Relaxed);
         while us > current {
             match self.net_latency_max_us.compare_exchange_weak(
-                current, us, Ordering::Relaxed, Ordering::Relaxed,
+                current,
+                us,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
             ) {
                 Ok(_) => break,
                 Err(v) => current = v,
@@ -509,7 +605,9 @@ impl BotMetrics {
 
     pub fn avg_net_latency_ms(&self) -> f64 {
         let count = self.net_latency_count.load(Ordering::Relaxed);
-        if count == 0 { return 0.0; }
+        if count == 0 {
+            return 0.0;
+        }
         self.net_latency_sum_us.load(Ordering::Relaxed) as f64 / count as f64 / 1000.0
     }
 
@@ -526,7 +624,11 @@ impl BotMetrics {
         self.login_failures.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut map) = self.login_failure_reasons.lock() {
             // Truncate reason to avoid unbounded growth from variable error messages
-            let key: String = if reason.len() > 100 { reason[..100].to_string() } else { reason.to_string() };
+            let key: String = if reason.len() > 100 {
+                reason[..100].to_string()
+            } else {
+                reason.to_string()
+            };
             if map.contains_key(&key) {
                 *map.get_mut(&key).unwrap() += 1;
             } else if map.len() < 200 {
@@ -555,7 +657,10 @@ impl BotMetrics {
         let mut current = self.max_send_lag_us.load(Ordering::Relaxed);
         while us > current {
             match self.max_send_lag_us.compare_exchange_weak(
-                current, us, Ordering::Relaxed, Ordering::Relaxed,
+                current,
+                us,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
             ) {
                 Ok(_) => break,
                 Err(v) => current = v,
@@ -565,7 +670,9 @@ impl BotMetrics {
 
     pub fn avg_drain_ms(&self) -> f64 {
         let samples = self.drain_samples.load(Ordering::Relaxed);
-        if samples == 0 { return 0.0; }
+        if samples == 0 {
+            return 0.0;
+        }
         let sum = self.drain_ms_sum.load(Ordering::Relaxed);
         (sum as f64 / samples as f64) / 1000.0
     }

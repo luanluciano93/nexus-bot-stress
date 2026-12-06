@@ -8,7 +8,7 @@
 //! simultaneamente quando ele ja esta cambaleando.
 
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::time::sleep;
 
@@ -148,6 +148,7 @@ pub struct CircuitStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[tokio::test]
     async fn inactive_breaker_is_noop() {
@@ -157,7 +158,10 @@ mod tests {
         }
         let start = Instant::now();
         cb.wait_if_open().await;
-        assert!(start.elapsed() < Duration::from_millis(20), "inativo nao deve dormir");
+        assert!(
+            start.elapsed() < Duration::from_millis(20),
+            "inativo nao deve dormir"
+        );
         assert_eq!(cb.status().trips, 0);
     }
 
@@ -184,7 +188,10 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(80)).await;
         cb.record_failure(); // janela expirou, conta como 1
         cb.record_failure(); // 2
-        assert!(!cb.status().open, "breaker nao deveria abrir apos janela reset");
+        assert!(
+            !cb.status().open,
+            "breaker nao deveria abrir apos janela reset"
+        );
     }
 
     #[tokio::test]

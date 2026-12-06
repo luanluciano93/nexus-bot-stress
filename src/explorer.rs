@@ -53,9 +53,13 @@ impl ExplorationMap {
     }
 
     pub fn push_exit(&mut self, x: u16, y: u16, z: u8) {
-        if self.exit_positions.last() == Some(&(x, y, z)) { return; }
+        if self.exit_positions.last() == Some(&(x, y, z)) {
+            return;
+        }
         self.exit_positions.push((x, y, z));
-        if self.exit_positions.len() > 32 { self.exit_positions.remove(0); }
+        if self.exit_positions.len() > 32 {
+            self.exit_positions.remove(0);
+        }
     }
 
     pub fn last_exit(&self) -> Option<(u16, u16, u8)> {
@@ -78,19 +82,25 @@ impl ExplorationMap {
 
     fn dir_bit(dir: u8) -> u8 {
         match dir {
-            0x65 => 1, 0x66 => 2, 0x67 => 4, 0x68 => 8, _ => 0,
+            0x65 => 1,
+            0x66 => 2,
+            0x67 => 4,
+            0x68 => 8,
+            _ => 0,
         }
     }
 
     pub fn mark_blocked(&mut self, x: u16, y: u16, z: u8, dir: u8) {
         let db = Self::dir_bit(dir);
-        if db == 0 { return; }
+        if db == 0 {
+            return;
+        }
         *self.blocked.entry((x, y, z)).or_insert(0) |= db;
     }
 
     pub fn is_blocked(&self, x: u16, y: u16, z: u8, dir: u8) -> bool {
         let db = Self::dir_bit(dir);
-        self.blocked.get(&(x, y, z)).map_or(false, |m| m & db != 0)
+        self.blocked.get(&(x, y, z)).is_some_and(|m| m & db != 0)
     }
 
     pub fn clear_visited(&mut self) {
@@ -104,7 +114,7 @@ impl ExplorationMap {
     }
 
     pub fn is_target_blacklisted(&self, x: u16, y: u16, z: u8) -> bool {
-        self.failed_targets.get(&(x, y, z)).map_or(false, |&c| c >= 3)
+        self.failed_targets.get(&(x, y, z)).is_some_and(|&c| c >= 3)
     }
 
     pub fn clear_failed_targets(&mut self) {
@@ -305,7 +315,16 @@ impl Explorer {
             .checked_sub(Duration::from_secs(999))
             .unwrap_or_else(Instant::now);
         // Initialize with a random-ish direction based on bot_index
-        let dirs = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)];
+        let dirs = [
+            (1, 0),
+            (0, 1),
+            (-1, 0),
+            (0, -1),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+            (-1, 1),
+        ];
         let initial_dir = dirs[bot_index % dirs.len()];
         Self {
             state: ExplorerState::Idle,
@@ -385,7 +404,8 @@ impl Explorer {
         }
         if self.state == ExplorerState::Paused {
             // Resume: check if position changed during chase
-            let pos_changed = self.pause_pos
+            let pos_changed = self
+                .pause_pos
                 .map(|p| p.x != world.pos.x || p.y != world.pos.y || p.z != world.pos.z)
                 .unwrap_or(true);
             if pos_changed {
@@ -422,7 +442,8 @@ impl Explorer {
             ExplorerState::Idle => {
                 if self.stats.dead_ends >= MAX_DEAD_ENDS {
                     // Pick best return target: hunt_position (if valid) or best_exploration_pos
-                    let return_target = self.hunt_position
+                    let return_target = self
+                        .hunt_position
                         .filter(|h| h.x >= 100 && h.y >= 100 && h.x < 60000 && h.y < 60000)
                         .or(self.best_exploration_pos);
                     if let Some(target) = return_target {
@@ -431,8 +452,10 @@ impl Explorer {
                         let dist = dx.max(dy);
                         if dist > 30 {
                             self.hunt_position = Some(target);
-                            eprintln!("[BOT{:03}] RETURNING_START dist={} toward ({},{},z{})",
-                                self.bot_index, dist, target.x, target.y, target.z);
+                            eprintln!(
+                                "[BOT{:03}] RETURNING_START dist={} toward ({},{},z{})",
+                                self.bot_index, dist, target.x, target.y, target.z
+                            );
                             self.state = ExplorerState::ReturningToHunt;
                             return ExplorerAction::Noop;
                         }
@@ -444,7 +467,15 @@ impl Explorer {
             }
 
             ExplorerState::SelectingTarget => {
-                let target = find_frontier_target(local_map, world.pos, exploration, &mut self.stuck, self.explore_dir, rng, &mut self.candidates_buf);
+                let target = find_frontier_target(
+                    local_map,
+                    world.pos,
+                    exploration,
+                    &mut self.stuck,
+                    self.explore_dir,
+                    rng,
+                    &mut self.candidates_buf,
+                );
 
                 let target = match target {
                     Some(t) => t,
@@ -465,10 +496,18 @@ impl Explorer {
                     Some(steps) if !steps.is_empty() => {
                         // Only log long paths to reduce noise
                         if steps.len() >= 5 {
-                            eprintln!("[BOT{:03}] PATH ({},{},z{}) → ({},{}) steps={} dir=({},{})",
-                                self.bot_index, world.pos.x, world.pos.y, world.pos.z,
-                                target.x, target.y, steps.len(),
-                                self.explore_dir.0, self.explore_dir.1);
+                            eprintln!(
+                                "[BOT{:03}] PATH ({},{},z{}) → ({},{}) steps={} dir=({},{})",
+                                self.bot_index,
+                                world.pos.x,
+                                world.pos.y,
+                                world.pos.z,
+                                target.x,
+                                target.y,
+                                steps.len(),
+                                self.explore_dir.0,
+                                self.explore_dir.1
+                            );
                         }
                         self.plan = Some(PathPlan {
                             target,
@@ -481,7 +520,7 @@ impl Explorer {
                         self.no_path_count = 0;
                         self.stats.paths_sent += 1;
                         // Snapshot unique count to detect unproductive paths
-                        self.uniq_count_at_path_start = exploration.unique_count() as u32;
+                        self.uniq_count_at_path_start = exploration.unique_count();
                         self.state = ExplorerState::Walking;
                         ExplorerAction::Noop // next tick sends first step
                     }
@@ -501,7 +540,9 @@ impl Explorer {
                                 // Try walking back to best exploration position
                                 if let Some(safe_pos) = self.best_exploration_pos {
                                     if safe_pos.z == world.pos.z && safe_pos != world.pos {
-                                        if let Some(steps) = map::find_path(local_map, world.pos, safe_pos, 14) {
+                                        if let Some(steps) =
+                                            map::find_path(local_map, world.pos, safe_pos, 14)
+                                        {
                                             if !steps.is_empty() {
                                                 eprintln!("[BOT{:03}] SAFE_FALLBACK → ({},{},z{}) uniq={}",
                                                     self.bot_index, safe_pos.x, safe_pos.y, safe_pos.z,
@@ -516,7 +557,8 @@ impl Explorer {
                                                 self.target = Some(safe_pos);
                                                 self.stats.rotates = 0;
                                                 self.stats.paths_sent += 1;
-                                                self.uniq_count_at_path_start = exploration.unique_count() as u32;
+                                                self.uniq_count_at_path_start =
+                                                    exploration.unique_count();
                                                 self.state = ExplorerState::Walking;
                                                 return ExplorerAction::Noop;
                                             }
@@ -531,9 +573,16 @@ impl Explorer {
                                 return ExplorerAction::Wait(Duration::from_secs(30));
                             }
 
-                            eprintln!("[BOT{:03}] ROTATE ({},{}) → ({},{}) at ({},{})",
-                                self.bot_index, old.0, old.1, self.explore_dir.0, self.explore_dir.1,
-                                world.pos.x, world.pos.y);
+                            eprintln!(
+                                "[BOT{:03}] ROTATE ({},{}) → ({},{}) at ({},{})",
+                                self.bot_index,
+                                old.0,
+                                old.1,
+                                self.explore_dir.0,
+                                self.explore_dir.1,
+                                world.pos.x,
+                                world.pos.y
+                            );
                             self.dir_successes = 0;
                             self.no_path_count = 0;
                             if self.recovery_origin.is_none() {
@@ -558,10 +607,12 @@ impl Explorer {
                 };
 
                 // Path complete: all steps done, close to target, OR target left viewport
-                let near_target = self.target
+                let near_target = self
+                    .target
                     .map(|t| chebyshev(world.pos.x, world.pos.y, t.x, t.y) <= 2)
                     .unwrap_or(false);
-                let target_out_of_viewport = self.target
+                let target_out_of_viewport = self
+                    .target
                     .map(|t| local_map.world_to_grid(t.x, t.y).is_none())
                     .unwrap_or(false);
                 if plan.confirmed_steps >= plan.steps.len()
@@ -577,7 +628,7 @@ impl Explorer {
                     }
 
                     // Productive path detection: did the path visit any NEW tiles?
-                    let current_uniq = exploration.unique_count() as u32;
+                    let current_uniq = exploration.unique_count();
                     let new_tiles = current_uniq.saturating_sub(self.uniq_count_at_path_start);
                     if new_tiles == 0 {
                         self.unproductive_paths += 1;
@@ -674,7 +725,8 @@ impl Explorer {
                 // Did the bot move from where we sent the step?
                 // Use step_sent_from (not last_check_pos) because on_move_confirmed
                 // updates last_check_pos and would cause false negatives.
-                let moved = self.step_sent_from
+                let moved = self
+                    .step_sent_from
                     .map(|from| from.x != world.pos.x || from.y != world.pos.y)
                     .unwrap_or(false);
 
@@ -792,7 +844,8 @@ impl Explorer {
                         return ExplorerAction::Wait(Duration::from_millis(100));
                     }
 
-                    let far_enough = self.recovery_origin
+                    let far_enough = self
+                        .recovery_origin
                         .map(|o| chebyshev(world.pos.x, world.pos.y, o.x, o.y) >= 4)
                         .unwrap_or(false);
                     if far_enough {
@@ -815,7 +868,8 @@ impl Explorer {
                 }
 
                 // Recovery steps exhausted — check if we made progress
-                let escaped = self.recovery_origin
+                let escaped = self
+                    .recovery_origin
                     .map(|o| chebyshev(world.pos.x, world.pos.y, o.x, o.y) > 3)
                     .unwrap_or(false);
 
@@ -826,10 +880,16 @@ impl Explorer {
                 } else {
                     self.recovery_loops += 1;
                     self.stats.traps += 1;
-                    eprintln!("[BOT{:03}] TRAP loop={} at ({},{},z{}) origin=({},{})",
-                        self.bot_index, self.recovery_loops, world.pos.x, world.pos.y, world.pos.z,
+                    eprintln!(
+                        "[BOT{:03}] TRAP loop={} at ({},{},z{}) origin=({},{})",
+                        self.bot_index,
+                        self.recovery_loops,
+                        world.pos.x,
+                        world.pos.y,
+                        world.pos.z,
                         self.recovery_origin.map(|o| o.x).unwrap_or(0),
-                        self.recovery_origin.map(|o| o.y).unwrap_or(0));
+                        self.recovery_origin.map(|o| o.y).unwrap_or(0)
+                    );
                 }
 
                 self.stuck.same_pos_count = 0;
@@ -847,22 +907,30 @@ impl Explorer {
                     // where the area is open and still has unexplored tiles.
                     let left = local_map.center.x.wrapping_sub(8);
                     let top = local_map.center.y.wrapping_sub(6);
-                    let unvisited_count = (0..map::MAP_WIDTH).map(|gx| (0..map::MAP_HEIGHT)
-                        .filter(|&gy| {
-                            let tile = &local_map.tiles[gx][gy];
-                            if !tile.walkable || tile.has_creature || tile.is_stair { return false; }
-                            let wx = left.wrapping_add(gx as u16);
-                            let wy = top.wrapping_add(gy as u16);
-                            !exploration.is_visited(wx, wy, world.pos.z)
+                    let unvisited_count = (0..map::MAP_WIDTH)
+                        .map(|gx| {
+                            (0..map::MAP_HEIGHT)
+                                .filter(|&gy| {
+                                    let tile = &local_map.tiles[gx][gy];
+                                    if !tile.walkable || tile.has_creature || tile.is_stair {
+                                        return false;
+                                    }
+                                    let wx = left.wrapping_add(gx as u16);
+                                    let wy = top.wrapping_add(gy as u16);
+                                    !exploration.is_visited(wx, wy, world.pos.z)
+                                })
+                                .count()
                         })
-                        .count())
                         .sum::<usize>();
 
                     if unvisited_count >= 3 {
                         // Still has unexplored tiles — try FORCE_EDGE instead of stair
-                        eprintln!("[BOT{:03}] DEAD_END but {} unvisited tiles → forcing edge walk",
-                            self.bot_index, unvisited_count);
-                        if let Some(edge_target) = find_furthest_edge_walkable(local_map, world.pos) {
+                        eprintln!(
+                            "[BOT{:03}] DEAD_END but {} unvisited tiles → forcing edge walk",
+                            self.bot_index, unvisited_count
+                        );
+                        if let Some(edge_target) = find_furthest_edge_walkable(local_map, world.pos)
+                        {
                             let path = map::find_path(local_map, world.pos, edge_target, 25);
                             if let Some(steps) = path.filter(|s| !s.is_empty()) {
                                 self.plan = Some(PathPlan {
@@ -888,9 +956,16 @@ impl Explorer {
                         let path = map::find_path(local_map, world.pos, stair_pos, 25);
                         if let Some(steps) = path {
                             if !steps.is_empty() {
-                                eprintln!("[BOT{:03}] DEAD_END → stair ({},{}) path={} from ({},{},z{})",
-                                    self.bot_index, stair_pos.x, stair_pos.y, steps.len(),
-                                    world.pos.x, world.pos.y, world.pos.z);
+                                eprintln!(
+                                    "[BOT{:03}] DEAD_END → stair ({},{}) path={} from ({},{},z{})",
+                                    self.bot_index,
+                                    stair_pos.x,
+                                    stair_pos.y,
+                                    steps.len(),
+                                    world.pos.x,
+                                    world.pos.y,
+                                    world.pos.z
+                                );
                                 self.plan = Some(PathPlan {
                                     target: stair_pos,
                                     steps,
@@ -917,8 +992,12 @@ impl Explorer {
                     // walk to the viewport edge closest to the stair and
                     // let subsequent scrolls reveal it.
                     if let Some(atlas) = tile_atlas {
-                        if let Some(atlas_stair) = atlas.find_nearest_stair(world.pos, atlas_stair_radius) {
-                            if let Some(edge_target) = pick_edge_toward(local_map, world.pos, atlas_stair) {
+                        if let Some(atlas_stair) =
+                            atlas.find_nearest_stair(world.pos, atlas_stair_radius)
+                        {
+                            if let Some(edge_target) =
+                                pick_edge_toward(local_map, world.pos, atlas_stair)
+                            {
                                 let path = map::find_path(local_map, world.pos, edge_target, 25);
                                 if let Some(steps) = path.filter(|s| !s.is_empty()) {
                                     eprintln!("[BOT{:03}] ATLAS_STAIR known=({},{},z{}) → walking to edge ({},{}) path={} from ({},{},z{})",
@@ -945,13 +1024,24 @@ impl Explorer {
 
                     // Strategy 2: Walk back to a previously used exit (stairs we came from)
                     if let Some((ex, ey, _ez)) = exploration.last_exit() {
-                        let exit_pos = Position { x: ex, y: ey, z: world.pos.z };
+                        let exit_pos = Position {
+                            x: ex,
+                            y: ey,
+                            z: world.pos.z,
+                        };
                         let path = map::find_path(local_map, world.pos, exit_pos, 25);
                         if let Some(steps) = path {
                             if !steps.is_empty() {
-                                eprintln!("[BOT{:03}] DEAD_END → exit ({},{}) path={} from ({},{},z{})",
-                                    self.bot_index, ex, ey, steps.len(),
-                                    world.pos.x, world.pos.y, world.pos.z);
+                                eprintln!(
+                                    "[BOT{:03}] DEAD_END → exit ({},{}) path={} from ({},{},z{})",
+                                    self.bot_index,
+                                    ex,
+                                    ey,
+                                    steps.len(),
+                                    world.pos.x,
+                                    world.pos.y,
+                                    world.pos.z
+                                );
                                 self.plan = Some(PathPlan {
                                     target: exit_pos,
                                     steps,
@@ -969,13 +1059,17 @@ impl Explorer {
                     }
                     // No reachable exit — soft reset (keep visited to avoid re-descending stairs)
                     self.stats.dead_ends += 1;
-                    eprintln!("[BOT{:03}] DEAD_END_RESET at ({},{},z{}) — no exit reachable (total={})",
-                        self.bot_index, world.pos.x, world.pos.y, world.pos.z, self.stats.dead_ends);
+                    eprintln!(
+                        "[BOT{:03}] DEAD_END_RESET at ({},{},z{}) — no exit reachable (total={})",
+                        self.bot_index, world.pos.x, world.pos.y, world.pos.z, self.stats.dead_ends
+                    );
 
                     // After 3 dead_end_resets, stop wasting CPU — stay idle (combat only)
                     if self.stats.dead_ends >= MAX_DEAD_ENDS {
-                        eprintln!("[BOT{:03}] IDLE_COMBAT — too many dead ends, staying put",
-                            self.bot_index);
+                        eprintln!(
+                            "[BOT{:03}] IDLE_COMBAT — too many dead ends, staying put",
+                            self.bot_index
+                        );
                         self.state = ExplorerState::Idle;
                         return ExplorerAction::Wait(Duration::from_secs(30));
                     }
@@ -992,9 +1086,16 @@ impl Explorer {
                         let path = map::find_path(local_map, world.pos, edge_target, 25);
                         if let Some(steps) = path {
                             if !steps.is_empty() {
-                                eprintln!("[BOT{:03}] FORCE_EDGE ({},{}) → ({},{}) path={} loop={}",
-                                    self.bot_index, world.pos.x, world.pos.y,
-                                    edge_target.x, edge_target.y, steps.len(), self.recovery_loops);
+                                eprintln!(
+                                    "[BOT{:03}] FORCE_EDGE ({},{}) → ({},{}) path={} loop={}",
+                                    self.bot_index,
+                                    world.pos.x,
+                                    world.pos.y,
+                                    edge_target.x,
+                                    edge_target.y,
+                                    steps.len(),
+                                    self.recovery_loops
+                                );
                                 self.plan = Some(PathPlan {
                                     target: edge_target,
                                     steps,
@@ -1018,9 +1119,7 @@ impl Explorer {
                 ExplorerAction::Wait(Duration::from_millis(200))
             }
 
-            ExplorerState::Paused => {
-                ExplorerAction::Wait(Duration::from_millis(100))
-            }
+            ExplorerState::Paused => ExplorerAction::Wait(Duration::from_millis(100)),
 
             ExplorerState::ReturningToHunt => {
                 let hunt = match self.hunt_position {
@@ -1036,8 +1135,10 @@ impl Explorer {
 
                 // Arrived at hunt zone — resume normal exploration
                 if dist <= 5 {
-                    eprintln!("[BOT{:03}] RETURNED to hunt zone dist={} at ({},{},z{})",
-                        self.bot_index, dist, world.pos.x, world.pos.y, world.pos.z);
+                    eprintln!(
+                        "[BOT{:03}] RETURNED to hunt zone dist={} at ({},{},z{})",
+                        self.bot_index, dist, world.pos.x, world.pos.y, world.pos.z
+                    );
                     self.stats.dead_ends = 0;
                     self.recovery_loops = 0;
                     self.recovery_origin = None;
@@ -1054,10 +1155,17 @@ impl Explorer {
                 if let Some(edge_target) = pick_edge_toward(local_map, world.pos, hunt) {
                     let path = map::find_path(local_map, world.pos, edge_target, 25);
                     if let Some(steps) = path.filter(|s| !s.is_empty()) {
-                        if dist % 50 == 0 || dist > 200 {
-                            eprintln!("[BOT{:03}] RETURNING dist={} pos=({},{},z{}) → edge=({},{})",
-                                self.bot_index, dist, world.pos.x, world.pos.y, world.pos.z,
-                                edge_target.x, edge_target.y);
+                        if dist.is_multiple_of(50) || dist > 200 {
+                            eprintln!(
+                                "[BOT{:03}] RETURNING dist={} pos=({},{},z{}) → edge=({},{})",
+                                self.bot_index,
+                                dist,
+                                world.pos.x,
+                                world.pos.y,
+                                world.pos.z,
+                                edge_target.x,
+                                edge_target.y
+                            );
                         }
                         self.plan = Some(PathPlan {
                             target: edge_target,
@@ -1083,12 +1191,16 @@ impl Explorer {
     ///   stepDuration = ceil(1000 * groundSpeed / calculatedStepSpeed / 50) * 50
     /// speed=117 (level 8): ~550ms, speed=350 (boots of haste): ~300ms
     pub fn set_speed(&mut self, speed: u16, coeffs: (f64, f64, f64)) {
-        if speed == 0 || speed == self.last_speed { return; }
+        if speed == 0 || speed == self.last_speed {
+            return;
+        }
         self.last_speed = speed;
         let speed_f = speed as f64;
         let (a, b, c) = coeffs;
         let calculated = (a * (speed_f / 2.0 + b).ln() + c + 0.5).floor();
-        if calculated <= 0.0 { return; }
+        if calculated <= 0.0 {
+            return;
+        }
         let ground_speed = 150.0; // grass
         let step_ms = ((1000.0 * ground_speed / calculated / 50.0).ceil() * 50.0) as u64;
         // Clamp to sane range: 100ms-2000ms, add 50ms margin for network
@@ -1102,7 +1214,9 @@ impl Explorer {
         let uniq = exploration.unique_count();
         let completion_pct = if s.paths_sent > 0 {
             s.paths_completed * 100 / s.paths_sent
-        } else { 0 };
+        } else {
+            0
+        };
         eprintln!(
             "[BOT{:03}] SUMMARY pos=({},{},z{}) state={:?} uniq={} paths={}/{} ({}%) steps_ok={} fails={} traps={} rotates={} dead_ends={} visited={}",
             self.bot_index, pos.x, pos.y, pos.z, self.state,
@@ -1114,7 +1228,11 @@ impl Explorer {
 
     /// Called when move_confirmed is notified (from read_loop).
     /// Returns `true` if this was a newly visited position.
-    pub fn on_move_confirmed(&mut self, new_pos: Position, exploration: &mut ExplorationMap) -> bool {
+    pub fn on_move_confirmed(
+        &mut self,
+        new_pos: Position,
+        exploration: &mut ExplorationMap,
+    ) -> bool {
         let was_new = exploration.mark_visited(new_pos.x, new_pos.y, new_pos.z);
         self.stuck.last_check_pos = Some(new_pos);
         was_new
@@ -1140,7 +1258,9 @@ pub fn find_frontier_target(
     rng: &mut impl Rng,
     candidates: &mut Vec<(u16, u16, i32)>,
 ) -> Option<Position> {
-    if !map.valid { return None; }
+    if !map.valid {
+        return None;
+    }
 
     // Purge expired temp-blocked tiles so bots don't avoid walkable tiles longer than TTL
     stuck.cleanup_expired();
@@ -1154,21 +1274,31 @@ pub fn find_frontier_target(
     for gx in 0..map::MAP_WIDTH {
         for gy in 0..map::MAP_HEIGHT {
             let tile = &map.tiles[gx][gy];
-            if !tile.walkable || tile.has_creature { continue; }
+            if !tile.walkable || tile.has_creature {
+                continue;
+            }
             // CRITICAL: stairs/teleports are NEVER regular targets.
             // They are only considered as a last resort when the whole viewport
             // is exhausted (handled at the end of this function).
-            if tile.is_stair { continue; }
+            if tile.is_stair {
+                continue;
+            }
 
             let wx = left.wrapping_add(gx as u16);
             let wy = top.wrapping_add(gy as u16);
-            if wx == current.x && wy == current.y { continue; }
-            if stuck.is_temp_blocked(wx, wy) { continue; }
-            if exploration.is_target_blacklisted(wx, wy, current.z) { continue; }
+            if wx == current.x && wy == current.y {
+                continue;
+            }
+            if stuck.is_temp_blocked(wx, wy) {
+                continue;
+            }
+            if exploration.is_target_blacklisted(wx, wy, current.z) {
+                continue;
+            }
 
             let dist = chebyshev(wx, wy, current.x, current.y) as i32;
-            let on_edge = gx <= 1 || gx >= map::MAP_WIDTH - 2
-                       || gy <= 1 || gy >= map::MAP_HEIGHT - 2;
+            let on_edge =
+                gx <= 1 || gx >= map::MAP_WIDTH - 2 || gy <= 1 || gy >= map::MAP_HEIGHT - 2;
 
             // Directional alignment: dot product with explore_dir
             let tx = wx as i32 - current.x as i32;
@@ -1179,20 +1309,45 @@ pub fn find_frontier_target(
             let is_unvisited = !exploration.is_visited(wx, wy, current.z);
 
             let mut score: i32 = 0;
-            if is_frontier { score += 40; }
-            if is_unvisited { score += 20; }
-            if on_edge { score += 15; }         // Edge = viewport scroll → new territory
-            score += dot.clamp(-3, 15);         // Stronger directional bias
-            if dist >= 5 { score += 5; }        // Prefer farther targets
-            if dist >= 8 { score += 5; }        // Extra bonus for distant targets
-            else if dist <= 1 && !is_frontier && !is_unvisited { continue; }
-            if !is_unvisited && !is_frontier && !on_edge { score -= 20; }
+            if is_frontier {
+                score += 40;
+            }
+            if is_unvisited {
+                score += 20;
+            }
+            if on_edge {
+                score += 15;
+            } // Edge = viewport scroll → new territory
+            score += dot.clamp(-3, 15); // Stronger directional bias
+            if dist >= 5 {
+                score += 5;
+            } // Prefer farther targets
+            if dist >= 8 {
+                score += 5;
+            }
+            // Extra bonus for distant targets
+            else if dist <= 1 && !is_frontier && !is_unvisited {
+                continue;
+            }
+            if !is_unvisited && !is_frontier && !on_edge {
+                score -= 20;
+            }
             // Penalize tiles near other bots (creature_type=0) to spread exploration
-            let has_nearby_bot = (gx > 0 && map.tiles[gx-1][gy].has_creature && map.tiles[gx-1][gy].creature_type == 0)
-                || (gx + 1 < map::MAP_WIDTH && map.tiles[gx+1][gy].has_creature && map.tiles[gx+1][gy].creature_type == 0)
-                || (gy > 0 && map.tiles[gx][gy-1].has_creature && map.tiles[gx][gy-1].creature_type == 0)
-                || (gy + 1 < map::MAP_HEIGHT && map.tiles[gx][gy+1].has_creature && map.tiles[gx][gy+1].creature_type == 0);
-            if has_nearby_bot { score -= 10; }  // Spread out from other bots
+            let has_nearby_bot = (gx > 0
+                && map.tiles[gx - 1][gy].has_creature
+                && map.tiles[gx - 1][gy].creature_type == 0)
+                || (gx + 1 < map::MAP_WIDTH
+                    && map.tiles[gx + 1][gy].has_creature
+                    && map.tiles[gx + 1][gy].creature_type == 0)
+                || (gy > 0
+                    && map.tiles[gx][gy - 1].has_creature
+                    && map.tiles[gx][gy - 1].creature_type == 0)
+                || (gy + 1 < map::MAP_HEIGHT
+                    && map.tiles[gx][gy + 1].has_creature
+                    && map.tiles[gx][gy + 1].creature_type == 0);
+            if has_nearby_bot {
+                score -= 10;
+            } // Spread out from other bots
 
             candidates.push((wx, wy, score));
         }
@@ -1206,13 +1361,21 @@ pub fn find_frontier_target(
             if score > top[2].0 {
                 top[2] = (score, wx, wy);
                 // Bubble up: keep top[0] >= top[1] >= top[2]
-                if top[2].0 > top[1].0 { top.swap(1, 2); }
-                if top[1].0 > top[0].0 { top.swap(0, 1); }
+                if top[2].0 > top[1].0 {
+                    top.swap(1, 2);
+                }
+                if top[1].0 > top[0].0 {
+                    top.swap(0, 1);
+                }
             }
         }
-        let valid = if top[2].0 > i32::MIN { 3 }
-            else if top[1].0 > i32::MIN { 2 }
-            else { 1 };
+        let valid = if top[2].0 > i32::MIN {
+            3
+        } else if top[1].0 > i32::MIN {
+            2
+        } else {
+            1
+        };
         let idx = rng.gen_range(0..valid);
         let (_, x, y) = top[idx];
         return Some(Position { x, y, z: current.z });
@@ -1221,13 +1384,17 @@ pub fn find_frontier_target(
     // NO candidates at all — area completely explored. Only now consider stairs.
     // First, check if there are ANY unvisited walkable tiles left in the viewport
     // (might have been excluded for other reasons like blacklist).
-    let has_any_unvisited = (0..map::MAP_WIDTH).any(|gx| (0..map::MAP_HEIGHT).any(|gy| {
-        let tile = &map.tiles[gx][gy];
-        if !tile.walkable || tile.has_creature || tile.is_stair { return false; }
-        let wx = left.wrapping_add(gx as u16);
-        let wy = top.wrapping_add(gy as u16);
-        !exploration.is_visited(wx, wy, current.z)
-    }));
+    let has_any_unvisited = (0..map::MAP_WIDTH).any(|gx| {
+        (0..map::MAP_HEIGHT).any(|gy| {
+            let tile = &map.tiles[gx][gy];
+            if !tile.walkable || tile.has_creature || tile.is_stair {
+                return false;
+            }
+            let wx = left.wrapping_add(gx as u16);
+            let wy = top.wrapping_add(gy as u16);
+            !exploration.is_visited(wx, wy, current.z)
+        })
+    });
 
     if !has_any_unvisited {
         // Truly exhausted — look for stairs (LAST RESORT)
@@ -1236,7 +1403,11 @@ pub fn find_frontier_target(
         }
         // Try previously used exit (to backtrack through known stairs)
         if let Some((ex, ey, _)) = exploration.last_exit() {
-            return Some(Position { x: ex, y: ey, z: current.z });
+            return Some(Position {
+                x: ex,
+                y: ey,
+                z: current.z,
+            });
         }
     }
     // Has unvisited but all blacklisted → no target (explorer will recover)
@@ -1247,9 +1418,13 @@ pub fn find_frontier_target(
 /// - Outside the viewport (unseen territory), OR
 /// - Not yet visited by the bot on the current floor.
 fn is_frontier_tile(
-    gx: usize, gy: usize,
-    _map: &LocalMap, exploration: &ExplorationMap,
-    left: u16, top: u16, z: u8,
+    gx: usize,
+    gy: usize,
+    _map: &LocalMap,
+    exploration: &ExplorationMap,
+    left: u16,
+    top: u16,
+    z: u8,
 ) -> bool {
     for (dx, dy) in [(0i32, -1), (1, 0), (0, 1), (-1, 0)] {
         let nx = gx as i32 + dx;
@@ -1275,8 +1450,12 @@ fn is_frontier_tile(
 fn find_nearest_stair(map: &LocalMap, current: Position) -> Option<Position> {
     // Don't descend further if already very deep (z >= 12)
     // Surface = z 0-7, underground starts at z 8
-    if current.z >= 12 { return None; }
-    if !map.valid { return None; }
+    if current.z >= 12 {
+        return None;
+    }
+    if !map.valid {
+        return None;
+    }
 
     let left = map.center.x.wrapping_sub(8);
     let top = map.center.y.wrapping_sub(6);
@@ -1285,17 +1464,28 @@ fn find_nearest_stair(map: &LocalMap, current: Position) -> Option<Position> {
     for gx in 0..map::MAP_WIDTH {
         for gy in 0..map::MAP_HEIGHT {
             let tile = &map.tiles[gx][gy];
-            if !tile.is_stair { continue; }
+            if !tile.is_stair {
+                continue;
+            }
 
             let wx = left.wrapping_add(gx as u16);
             let wy = top.wrapping_add(gy as u16);
             let dist = chebyshev(wx, wy, current.x, current.y);
 
             // Must have a walkable neighbor (so we can step onto the stair)
-            if !map.has_walkable_neighbor(gx, gy) { continue; }
+            if !map.has_walkable_neighbor(gx, gy) {
+                continue;
+            }
 
             if best.is_none() || (dist as i32) < best.unwrap().1 {
-                best = Some((Position { x: wx, y: wy, z: current.z }, dist as i32));
+                best = Some((
+                    Position {
+                        x: wx,
+                        y: wy,
+                        z: current.z,
+                    },
+                    dist as i32,
+                ));
             }
         }
     }
@@ -1311,7 +1501,9 @@ fn find_nearest_stair(map: &LocalMap, current: Position) -> Option<Position> {
 /// Returns `None` if no walkable edge tile is reachable toward the target
 /// — in that case the caller falls through to other recovery strategies.
 fn pick_edge_toward(map: &LocalMap, current: Position, target: Position) -> Option<Position> {
-    if !map.valid { return None; }
+    if !map.valid {
+        return None;
+    }
 
     let left = map.center.x.wrapping_sub(8);
     let top = map.center.y.wrapping_sub(6);
@@ -1319,17 +1511,23 @@ fn pick_edge_toward(map: &LocalMap, current: Position, target: Position) -> Opti
 
     for gx in 0..map::MAP_WIDTH {
         for gy in 0..map::MAP_HEIGHT {
-            let on_edge = gx == 0 || gx == map::MAP_WIDTH - 1
-                       || gy == 0 || gy == map::MAP_HEIGHT - 1;
-            if !on_edge { continue; }
+            let on_edge =
+                gx == 0 || gx == map::MAP_WIDTH - 1 || gy == 0 || gy == map::MAP_HEIGHT - 1;
+            if !on_edge {
+                continue;
+            }
 
             let tile = &map.tiles[gx][gy];
-            if !tile.walkable || tile.has_creature || tile.is_stair { continue; }
+            if !tile.walkable || tile.has_creature || tile.is_stair {
+                continue;
+            }
 
             let wx = left.wrapping_add(gx as u16);
             let wy = top.wrapping_add(gy as u16);
             // Skip the current tile (we need to actually move).
-            if wx == current.x && wy == current.y { continue; }
+            if wx == current.x && wy == current.y {
+                continue;
+            }
 
             // Score by squared distance to the atlas-known target.
             // Using i64 to keep the subtractions safe regardless of map size.
@@ -1337,8 +1535,15 @@ fn pick_edge_toward(map: &LocalMap, current: Position, target: Position) -> Opti
             let dy = wy as i64 - target.y as i64;
             let score = dx * dx + dy * dy;
 
-            if best.map_or(true, |(_, s)| score < s) {
-                best = Some((Position { x: wx, y: wy, z: current.z }, score));
+            if best.is_none_or(|(_, s)| score < s) {
+                best = Some((
+                    Position {
+                        x: wx,
+                        y: wy,
+                        z: current.z,
+                    },
+                    score,
+                ));
             }
         }
     }
@@ -1349,7 +1554,9 @@ fn pick_edge_toward(map: &LocalMap, current: Position, target: Position) -> Opti
 /// Find the furthest walkable tile on the viewport edge from current position.
 /// Used as emergency escape when bot is trapped in a loop.
 fn find_furthest_edge_walkable(map: &LocalMap, current: Position) -> Option<Position> {
-    if !map.valid { return None; }
+    if !map.valid {
+        return None;
+    }
 
     let left = map.center.x.wrapping_sub(8);
     let top = map.center.y.wrapping_sub(6);
@@ -1357,19 +1564,30 @@ fn find_furthest_edge_walkable(map: &LocalMap, current: Position) -> Option<Posi
 
     for gx in 0..map::MAP_WIDTH {
         for gy in 0..map::MAP_HEIGHT {
-            let on_edge = gx == 0 || gx == map::MAP_WIDTH - 1
-                       || gy == 0 || gy == map::MAP_HEIGHT - 1;
-            if !on_edge { continue; }
+            let on_edge =
+                gx == 0 || gx == map::MAP_WIDTH - 1 || gy == 0 || gy == map::MAP_HEIGHT - 1;
+            if !on_edge {
+                continue;
+            }
 
             let tile = &map.tiles[gx][gy];
-            if !tile.walkable || tile.has_creature { continue; }
+            if !tile.walkable || tile.has_creature {
+                continue;
+            }
 
             let wx = left.wrapping_add(gx as u16);
             let wy = top.wrapping_add(gy as u16);
             let dist = chebyshev(wx, wy, current.x, current.y);
 
             if best.is_none() || dist > best.unwrap().1 {
-                best = Some((Position { x: wx, y: wy, z: current.z }, dist));
+                best = Some((
+                    Position {
+                        x: wx,
+                        y: wy,
+                        z: current.z,
+                    },
+                    dist,
+                ));
             }
         }
     }
@@ -1380,8 +1598,14 @@ fn find_furthest_edge_walkable(map: &LocalMap, current: Position) -> Option<Posi
 /// Rotate direction 90° clockwise.
 fn rotate_dir_cw(dir: (i32, i32)) -> (i32, i32) {
     match (dir.0.signum(), dir.1.signum()) {
-        (1, 0) => (0, 1), (0, 1) => (-1, 0), (-1, 0) => (0, -1), (0, -1) => (1, 0),
-        (1, 1) => (-1, 1), (-1, 1) => (-1, -1), (-1, -1) => (1, -1), (1, -1) => (1, 1),
+        (1, 0) => (0, 1),
+        (0, 1) => (-1, 0),
+        (-1, 0) => (0, -1),
+        (0, -1) => (1, 0),
+        (1, 1) => (-1, 1),
+        (-1, 1) => (-1, -1),
+        (-1, -1) => (1, -1),
+        (1, -1) => (1, 1),
         _ => (1, 0),
     }
 }
@@ -1412,8 +1636,14 @@ pub fn autowalk_dir_to_opcode(dir: u8) -> u8 {
 /// Compute expected position after an auto-walk direction step.
 fn compute_expected_pos(pos: Position, autowalk_dir: u8) -> Position {
     let (dx, dy): (i32, i32) = match autowalk_dir {
-        1 => (1, 0), 2 => (1, -1), 3 => (0, -1), 4 => (-1, -1),
-        5 => (-1, 0), 6 => (-1, 1), 7 => (0, 1), 8 => (1, 1),
+        1 => (1, 0),
+        2 => (1, -1),
+        3 => (0, -1),
+        4 => (-1, -1),
+        5 => (-1, 0),
+        6 => (-1, 1),
+        7 => (0, 1),
+        8 => (1, 1),
         _ => (0, 0),
     };
     Position {
@@ -1434,7 +1664,10 @@ fn compute_expected_pos(pos: Position, autowalk_dir: u8) -> Position {
 /// For diagonal directions, sends the cardinal component that moves most
 /// toward the diagonal (server only accepts 0x65-0x68 for single steps).
 fn find_escape_direction(
-    pos: Position, map: &LocalMap, stuck: &StuckTracker, rng: &mut impl Rng,
+    pos: Position,
+    map: &LocalMap,
+    stuck: &StuckTracker,
+    rng: &mut impl Rng,
 ) -> u8 {
     // All 8 directions: (opcode_to_send, dx, dy, priority_name)
     // For diagonals we send the cardinal that's most useful
@@ -1447,35 +1680,72 @@ fn find_escape_direction(
 
     let dirs: [EscapeDir; 8] = [
         // Cardinals first (higher priority)
-        EscapeDir { opcode: 0x65, nx: pos.x, ny: pos.y.wrapping_sub(1) },                     // N
-        EscapeDir { opcode: 0x67, nx: pos.x, ny: pos.y.wrapping_add(1) },                     // S
-        EscapeDir { opcode: 0x66, nx: pos.x.wrapping_add(1), ny: pos.y },                     // E
-        EscapeDir { opcode: 0x68, nx: pos.x.wrapping_sub(1), ny: pos.y },                     // W
+        EscapeDir {
+            opcode: 0x65,
+            nx: pos.x,
+            ny: pos.y.wrapping_sub(1),
+        }, // N
+        EscapeDir {
+            opcode: 0x67,
+            nx: pos.x,
+            ny: pos.y.wrapping_add(1),
+        }, // S
+        EscapeDir {
+            opcode: 0x66,
+            nx: pos.x.wrapping_add(1),
+            ny: pos.y,
+        }, // E
+        EscapeDir {
+            opcode: 0x68,
+            nx: pos.x.wrapping_sub(1),
+            ny: pos.y,
+        }, // W
         // Diagonals (using proper diagonal opcodes)
-        EscapeDir { opcode: 0x6A, nx: pos.x.wrapping_add(1), ny: pos.y.wrapping_sub(1) },     // NE
-        EscapeDir { opcode: 0x6B, nx: pos.x.wrapping_add(1), ny: pos.y.wrapping_add(1) },     // SE
-        EscapeDir { opcode: 0x6C, nx: pos.x.wrapping_sub(1), ny: pos.y.wrapping_add(1) },     // SW
-        EscapeDir { opcode: 0x6D, nx: pos.x.wrapping_sub(1), ny: pos.y.wrapping_sub(1) },     // NW
+        EscapeDir {
+            opcode: 0x6A,
+            nx: pos.x.wrapping_add(1),
+            ny: pos.y.wrapping_sub(1),
+        }, // NE
+        EscapeDir {
+            opcode: 0x6B,
+            nx: pos.x.wrapping_add(1),
+            ny: pos.y.wrapping_add(1),
+        }, // SE
+        EscapeDir {
+            opcode: 0x6C,
+            nx: pos.x.wrapping_sub(1),
+            ny: pos.y.wrapping_add(1),
+        }, // SW
+        EscapeDir {
+            opcode: 0x6D,
+            nx: pos.x.wrapping_sub(1),
+            ny: pos.y.wrapping_sub(1),
+        }, // NW
     ];
 
-    let mut free: Vec<u8> = Vec::new();       // Best: walkable + not blocked
-    let mut maybe_free: Vec<u8> = Vec::new();  // OK: walkable but was temp-blocked
-    let mut unknown: Vec<u8> = Vec::new();     // Unknown: outside viewport
+    let mut free: Vec<u8> = Vec::new(); // Best: walkable + not blocked
+    let mut maybe_free: Vec<u8> = Vec::new(); // OK: walkable but was temp-blocked
+    let mut unknown: Vec<u8> = Vec::new(); // Unknown: outside viewport
 
     for d in &dirs {
         let is_blocked = stuck.is_temp_blocked(d.nx, d.ny);
 
         if !map.valid {
             // No map data at all — try everything
-            if !is_blocked { free.push(d.opcode); }
-            else { maybe_free.push(d.opcode); }
+            if !is_blocked {
+                free.push(d.opcode);
+            } else {
+                maybe_free.push(d.opcode);
+            }
             continue;
         }
 
         match map.world_to_grid(d.nx, d.ny) {
             Some((gx, gy)) => {
                 let tile = &map.tiles[gx][gy];
-                if !tile.walkable { continue; } // Wall — skip entirely
+                if !tile.walkable {
+                    continue;
+                } // Wall — skip entirely
 
                 if tile.has_creature {
                     // Creature blocking — might move, low priority
@@ -1490,8 +1760,11 @@ fn find_escape_direction(
             }
             None => {
                 // Outside viewport — unknown territory, worth trying
-                if !is_blocked { unknown.push(d.opcode); }
-                else { maybe_free.push(d.opcode); }
+                if !is_blocked {
+                    unknown.push(d.opcode);
+                } else {
+                    maybe_free.push(d.opcode);
+                }
             }
         }
     }
@@ -1513,12 +1786,25 @@ fn find_escape_direction(
 
 /// Check if there's at least one creature on an adjacent tile (cardinal + diagonal).
 fn has_creature_adjacent(pos: Position, map: &LocalMap) -> bool {
-    if !map.valid { return false; }
-    for (dx, dy) in [(-1i32,-1),(0,-1),(1,-1),(-1,0),(1,0),(-1,1),(0,1),(1,1)] {
+    if !map.valid {
+        return false;
+    }
+    for (dx, dy) in [
+        (-1i32, -1),
+        (0, -1),
+        (1, -1),
+        (-1, 0),
+        (1, 0),
+        (-1, 1),
+        (0, 1),
+        (1, 1),
+    ] {
         let nx = pos.x.wrapping_add(dx as u16);
         let ny = pos.y.wrapping_add(dy as u16);
         if let Some((gx, gy)) = map.world_to_grid(nx, ny) {
-            if map.tiles[gx][gy].has_creature { return true; }
+            if map.tiles[gx][gy].has_creature {
+                return true;
+            }
         }
     }
     false

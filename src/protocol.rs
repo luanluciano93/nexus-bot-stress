@@ -325,7 +325,7 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             if msg.remaining() < 4 { return false; }
             let statement = msg.get_u32();
             if !skip_string(msg) { return false; } // speaker name
-            if statement > 0 { if !skip(msg, 1) { return false; } } // isTraded
+            if statement > 0 && !skip(msg, 1) { return false; } // isTraded
             if !skip(msg, 2) { return false; } // level
             if msg.remaining() < 1 { return false; }
             let mode = msg.get_u8();
@@ -678,7 +678,7 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
                 if msg.remaining() < 1 { return false; }
                 let bonus = msg.get_u8();
                 if bonus == 2 { skip(msg, 1) }           // coreCount
-                else if bonus >= 4 && bonus <= 8 { skip(msg, 3) } // u16 itemId + u8 tier
+                else if (4..=8).contains(&bonus) { skip(msg, 3) } // u16 itemId + u8 tier
                 else { true }
             }
         }
@@ -716,9 +716,9 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             if msg.remaining() < 1 { return false; }
             let team_type = msg.get_u8();
             match team_type {
-                1 => { if !skip(msg, 2) { return false; } } // bossId
-                2 => { if !skip(msg, 4) { return false; } } // hunt_type + hunt_area
-                3 => { if !skip(msg, 2) { return false; } } // questId
+                1 if !skip(msg, 2) => { return false; } // bossId
+                2 if !skip(msg, 4) => { return false; } // hunt_type + hunt_area
+                3 if !skip(msg, 2) => { return false; } // questId
                 _ => {}
             }
             if msg.remaining() < 2 { return false; }
@@ -743,9 +743,9 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
                 if msg.remaining() < 1 { return false; }
                 let team_type = msg.get_u8();
                 match team_type {
-                    1 => { if !skip(msg, 2) { return false; } }
-                    2 => { if !skip(msg, 4) { return false; } }
-                    3 => { if !skip(msg, 2) { return false; } }
+                    1 if !skip(msg, 2) => { return false; }
+                    2 if !skip(msg, 4) => { return false; }
+                    3 if !skip(msg, 2) => { return false; }
                     _ => {}
                 }
                 if !skip(msg, 1) { return false; } // playerStatus
@@ -819,7 +819,7 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
                 if msg.remaining() < 2 { return false; }
                 let item_id = msg.get_u16();
                 // Check if item has upgrade classification (tier byte present)
-                if db.get(item_id).upgrade_class > 0 { if !skip(msg, 1) { return false; } }
+                if db.get(item_id).upgrade_class > 0 && !skip(msg, 1) { return false; }
                 if !skip(msg, 8) { return false; } // u64 price
             }
             true
@@ -836,9 +836,8 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
                 let first = msg.get_u8();
                 if first >= 0x80 {
                     if !skip(msg, 3) { return false; } // 3 more bytes for large count
-                } else if first >= 0x40 {
-                    if !skip(msg, 1) { return false; } // 1 more byte for medium count
-                }
+                } else if first >= 0x40
+                    && !skip(msg, 1) { return false; } // 1 more byte for medium count
                 // else: first byte IS the count (< 0x40), already consumed
             }
             true
@@ -852,7 +851,7 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             for _ in 0..entries {
                 if msg.remaining() < 2 { return false; }
                 let item_id = msg.get_u16();
-                if db.get(item_id).upgrade_class > 0 { if !skip(msg, 1) { return false; } }
+                if db.get(item_id).upgrade_class > 0 && !skip(msg, 1) { return false; }
                 if !skip(msg, 2) { return false; } // count
             }
             true
@@ -869,9 +868,8 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
                 let _charm_id = msg.get_u8();
                 let tier = msg.get_u8();
                 let has_race = msg.get_u8();
-                if tier > 0 && has_race == 1 {
-                    if !skip(msg, 2 + 4) { return false; } // raceId + removeCost
-                }
+                if tier > 0 && has_race == 1
+                    && !skip(msg, 2 + 4) { return false; } // raceId + removeCost
             }
             if !skip(msg, 1) { return false; } // available slots
             if msg.remaining() < 2 { return false; }
@@ -965,13 +963,17 @@ fn skip(msg: &mut InputMessage, n: usize) -> bool {
 }
 
 fn skip_string(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 2 { return false; }
+    if msg.remaining() < 2 {
+        return false;
+    }
     let len = msg.get_u16() as usize;
     skip(msg, len)
 }
 
 fn skip_outfit(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 2 { return false; }
+    if msg.remaining() < 2 {
+        return false;
+    }
     let look_type = msg.get_u16();
     if look_type != 0 {
         skip(msg, 5) // head, body, legs, feet, addons
@@ -981,7 +983,9 @@ fn skip_outfit(msg: &mut InputMessage) -> bool {
 }
 
 fn skip_mount(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 2 { return false; }
+    if msg.remaining() < 2 {
+        return false;
+    }
     let mount = msg.get_u16();
     if mount != 0 {
         skip(msg, 4) // head, body, legs, feet
@@ -991,49 +995,91 @@ fn skip_mount(msg: &mut InputMessage) -> bool {
 }
 
 fn skip_creature_icons(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 1 { return false; }
+    if msg.remaining() < 1 {
+        return false;
+    }
     let count = msg.get_u8() as usize;
     skip(msg, count * 4) // each: u8 + u8 + u16
 }
 
 /// Skip a full unknown creature (0x61) in tile data.
 pub fn skip_unknown_creature(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 10 { return false; }
+    if msg.remaining() < 10 {
+        return false;
+    }
     skip(msg, 4); // remove
     skip(msg, 4); // creatureId
     let ct = msg.get_u8();
-    if ct == 3 || ct == 4 { skip(msg, 4); } // masterId
+    if ct == 3 || ct == 4 {
+        skip(msg, 4);
+    } // masterId
     skip_string(msg); // name
-    if !skip(msg, 2) { return false; } // health + direction
-    if !skip_outfit(msg) { return false; }
-    if !skip_mount(msg) { return false; }
-    if !skip(msg, 4) { return false; } // light + color + speed(u8+u8+u16)
-    if !skip_creature_icons(msg) { return false; }
-    if msg.remaining() < 3 { return false; }
+    if !skip(msg, 2) {
+        return false;
+    } // health + direction
+    if !skip_outfit(msg) {
+        return false;
+    }
+    if !skip_mount(msg) {
+        return false;
+    }
+    if !skip(msg, 4) {
+        return false;
+    } // light + color + speed(u8+u8+u16)
+    if !skip_creature_icons(msg) {
+        return false;
+    }
+    if msg.remaining() < 3 {
+        return false;
+    }
     skip(msg, 3); // skull + shield + emblem
-    if msg.remaining() < 1 { return false; }
+    if msg.remaining() < 1 {
+        return false;
+    }
     let ct2 = msg.get_u8();
-    if ct2 == 0 { skip(msg, 1); } // vocationId
-    if ct2 == 3 || ct2 == 4 { skip(msg, 4); } // masterId
+    if ct2 == 0 {
+        skip(msg, 1);
+    } // vocationId
+    if ct2 == 3 || ct2 == 4 {
+        skip(msg, 4);
+    } // masterId
     skip(msg, 3); // speech + mark + inspection
     skip(msg, 1) // walkthrough
 }
 
 /// Skip a known/outdated creature (0x62) in tile data.
 pub fn skip_outdated_creature(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 6 { return false; }
+    if msg.remaining() < 6 {
+        return false;
+    }
     skip(msg, 4); // creatureId
     skip(msg, 2); // health + direction
-    if !skip_outfit(msg) { return false; }
-    if !skip_mount(msg) { return false; }
-    if !skip(msg, 4) { return false; } // light + color + speed
-    if !skip_creature_icons(msg) { return false; }
-    if msg.remaining() < 2 { return false; }
+    if !skip_outfit(msg) {
+        return false;
+    }
+    if !skip_mount(msg) {
+        return false;
+    }
+    if !skip(msg, 4) {
+        return false;
+    } // light + color + speed
+    if !skip_creature_icons(msg) {
+        return false;
+    }
+    if msg.remaining() < 2 {
+        return false;
+    }
     skip(msg, 2); // skull + shield
-    if msg.remaining() < 1 { return false; }
+    if msg.remaining() < 1 {
+        return false;
+    }
     let ct2 = msg.get_u8();
-    if ct2 == 0 { skip(msg, 1); }
-    if ct2 == 3 || ct2 == 4 { skip(msg, 4); }
+    if ct2 == 0 {
+        skip(msg, 1);
+    }
+    if ct2 == 3 || ct2 == 4 {
+        skip(msg, 4);
+    }
     skip(msg, 3); // speech + mark + inspection
     skip(msg, 1) // walkthrough
 }
@@ -1046,50 +1092,96 @@ pub fn skip_creature_turn(msg: &mut InputMessage) -> bool {
 /// Skip unknown creature data AFTER removeId and creatureId have already been read.
 /// Used by bot.rs 0x6A handler which reads the IDs itself.
 pub fn skip_unknown_creature_after_id(msg: &mut InputMessage, db: &ItemDatabase) -> bool {
-    if msg.remaining() < 1 { return false; }
+    if msg.remaining() < 1 {
+        return false;
+    }
     let ct = msg.get_u8();
     skip_unknown_creature_after_type(msg, db, ct)
 }
 
 /// Skip unknown creature data AFTER removeId, creatureId AND creatureType have been read.
-pub fn skip_unknown_creature_after_type(msg: &mut InputMessage, _db: &ItemDatabase, ct: u8) -> bool {
-    if ct == 3 || ct == 4 { if !skip(msg, 4) { return false; } }
+pub fn skip_unknown_creature_after_type(
+    msg: &mut InputMessage,
+    _db: &ItemDatabase,
+    ct: u8,
+) -> bool {
+    if (ct == 3 || ct == 4) && !skip(msg, 4) {
+        return false;
+    }
     skip_string(msg);
-    if !skip(msg, 2) { return false; }
-    if !skip_outfit(msg) { return false; }
-    if !skip_mount(msg) { return false; }
-    if !skip(msg, 4) { return false; }
-    if !skip_creature_icons(msg) { return false; }
-    if msg.remaining() < 3 { return false; }
+    if !skip(msg, 2) {
+        return false;
+    }
+    if !skip_outfit(msg) {
+        return false;
+    }
+    if !skip_mount(msg) {
+        return false;
+    }
+    if !skip(msg, 4) {
+        return false;
+    }
+    if !skip_creature_icons(msg) {
+        return false;
+    }
+    if msg.remaining() < 3 {
+        return false;
+    }
     skip(msg, 3);
-    if msg.remaining() < 1 { return false; }
+    if msg.remaining() < 1 {
+        return false;
+    }
     let ct2 = msg.get_u8();
-    if ct2 == 0 { skip(msg, 1); }
-    if ct2 == 3 || ct2 == 4 { skip(msg, 4); }
+    if ct2 == 0 {
+        skip(msg, 1);
+    }
+    if ct2 == 3 || ct2 == 4 {
+        skip(msg, 4);
+    }
     skip(msg, 3);
     skip(msg, 1)
 }
 
 /// Skip outdated creature data AFTER creatureId has already been read.
 pub fn skip_outdated_creature_after_id(msg: &mut InputMessage) -> bool {
-    if !skip(msg, 2) { return false; } // health + direction
-    if !skip_outfit(msg) { return false; }
-    if !skip_mount(msg) { return false; }
-    if !skip(msg, 4) { return false; } // light + color + speed
-    if !skip_creature_icons(msg) { return false; }
-    if msg.remaining() < 2 { return false; }
+    if !skip(msg, 2) {
+        return false;
+    } // health + direction
+    if !skip_outfit(msg) {
+        return false;
+    }
+    if !skip_mount(msg) {
+        return false;
+    }
+    if !skip(msg, 4) {
+        return false;
+    } // light + color + speed
+    if !skip_creature_icons(msg) {
+        return false;
+    }
+    if msg.remaining() < 2 {
+        return false;
+    }
     skip(msg, 2); // skull + shield
-    if msg.remaining() < 1 { return false; }
+    if msg.remaining() < 1 {
+        return false;
+    }
     let ct2 = msg.get_u8();
-    if ct2 == 0 { skip(msg, 1); }
-    if ct2 == 3 || ct2 == 4 { skip(msg, 4); }
+    if ct2 == 0 {
+        skip(msg, 1);
+    }
+    if ct2 == 3 || ct2 == 4 {
+        skip(msg, 4);
+    }
     skip(msg, 3); // speech + mark + inspection
     skip(msg, 1) // walkthrough
 }
 
 /// Skip a thing (item or creature) in tile data.
 pub fn skip_thing(msg: &mut InputMessage, db: &ItemDatabase) -> bool {
-    if msg.remaining() < 2 { return false; }
+    if msg.remaining() < 2 {
+        return false;
+    }
     let thing_id = msg.get_u16();
     match thing_id {
         0x61 => skip_unknown_creature(msg),
@@ -1102,10 +1194,16 @@ pub fn skip_thing(msg: &mut InputMessage, db: &ItemDatabase) -> bool {
 /// Skip item attributes based on ItemDatabase flags.
 pub fn skip_item_attributes(msg: &mut InputMessage, db: &ItemDatabase, item_id: u16) -> bool {
     let info = db.get(item_id);
-    if info.stackable { if !skip(msg, 1) { return false; } }
-    if info.fluid { if !skip(msg, 1) { return false; } }
+    if info.stackable && !skip(msg, 1) {
+        return false;
+    }
+    if info.fluid && !skip(msg, 1) {
+        return false;
+    }
     if info.container {
-        if msg.remaining() < 1 { return false; }
+        if msg.remaining() < 1 {
+            return false;
+        }
         let ct = msg.get_u8();
         let extra = match ct {
             1 | 2 | 8 => 4,
@@ -1114,30 +1212,50 @@ pub fn skip_item_attributes(msg: &mut InputMessage, db: &ItemDatabase, item_id: 
             11 => 12,
             _ => 0,
         };
-        if !skip(msg, extra) { return false; }
+        if !skip(msg, extra) {
+            return false;
+        }
     }
     if info.podium {
-        if !skip_outfit(msg) { return false; }
-        if !skip_mount(msg) { return false; }
-        if !skip(msg, 2) { return false; } // direction + visibility
+        if !skip_outfit(msg) {
+            return false;
+        }
+        if !skip_mount(msg) {
+            return false;
+        }
+        if !skip(msg, 2) {
+            return false;
+        } // direction + visibility
     }
-    if info.upgrade_class > 0 { if !skip(msg, 1) { return false; } }
-    if info.has_timer { if !skip(msg, 5) { return false; } }
-    if info.wear_out { if !skip(msg, 5) { return false; } }
-    if info.deco_kit { if !skip(msg, 2) { return false; } }
+    if info.upgrade_class > 0 && !skip(msg, 1) {
+        return false;
+    }
+    if info.has_timer && !skip(msg, 5) {
+        return false;
+    }
+    if info.wear_out && !skip(msg, 5) {
+        return false;
+    }
+    if info.deco_kit && !skip(msg, 2) {
+        return false;
+    }
     true
 }
 
 /// Skip a single tile description (items + creatures until 0xFF00+ marker).
 pub fn skip_tile_description(msg: &mut InputMessage, db: &ItemDatabase) -> bool {
     for _ in 0..11 {
-        if msg.remaining() < 2 { return false; }
+        if msg.remaining() < 2 {
+            return false;
+        }
         let peek = msg.peek_u16();
         if peek >= 0xFF00 {
             msg.get_u16(); // consume marker
             return true;
         }
-        if !skip_thing(msg, db) { return false; }
+        if !skip_thing(msg, db) {
+            return false;
+        }
     }
     // Consume end marker if present
     if msg.remaining() >= 2 && msg.peek_u16() >= 0xFF00 {

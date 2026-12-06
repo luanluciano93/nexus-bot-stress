@@ -143,11 +143,7 @@ impl TileAtlas {
     /// viewport (18×14) has no stair can still find one via the atlas as
     /// long as SOME earlier bot saw it. That one read saves a bot from a
     /// permanent stuck state in open areas like the temple.
-    pub fn find_nearest_stair(
-        &self,
-        center: Position,
-        radius: u16,
-    ) -> Option<Position> {
+    pub fn find_nearest_stair(&self, center: Position, radius: u16) -> Option<Position> {
         if !self.enabled {
             return None;
         }
@@ -174,8 +170,15 @@ impl TileAtlas {
                 continue;
             }
             let dist = dx.max(dy);
-            if best.map_or(true, |(_, d)| dist < d) {
-                best = Some((Position { x: tx, y: ty, z: tz }, dist));
+            if best.is_none_or(|(_, d)| dist < d) {
+                best = Some((
+                    Position {
+                        x: tx,
+                        y: ty,
+                        z: tz,
+                    },
+                    dist,
+                ));
             }
         }
         best.map(|(p, _)| p)

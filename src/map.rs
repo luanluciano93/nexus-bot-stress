@@ -1,9 +1,9 @@
 //! Map parsing, walkability grid, and A* pathfinding for bot exploration.
 
-use std::collections::BinaryHeap;
-use std::cmp::Ordering;
 use crate::appearances::ItemDatabase;
 use crate::network::message::InputMessage;
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
 
 // Map constants matching the Tibia client viewport
 pub const MAP_WIDTH: usize = 18;
@@ -68,7 +68,7 @@ impl LocalMap {
     /// Returns None if position is outside the current viewport.
     pub fn world_to_grid(&self, x: u16, y: u16) -> Option<(usize, usize)> {
         let left = self.center.x.wrapping_sub(8); // MAP_RANGE_LEFT = 8
-        let top = self.center.y.wrapping_sub(6);  // MAP_RANGE_TOP = 6
+        let top = self.center.y.wrapping_sub(6); // MAP_RANGE_TOP = 6
 
         let gx = x.wrapping_sub(left) as usize;
         let gy = y.wrapping_sub(top) as usize;
@@ -82,17 +82,25 @@ impl LocalMap {
 
     /// Check if a world position is walkable.
     pub fn is_walkable(&self, x: u16, y: u16) -> Option<bool> {
-        if !self.valid { return None; }
+        if !self.valid {
+            return None;
+        }
         let (gx, gy) = self.world_to_grid(x, y)?;
         Some(self.tiles[gx][gy].walkable)
     }
 
     /// Get creature at a world position.
     pub fn creature_at(&self, x: u16, y: u16) -> Option<u32> {
-        if !self.valid { return None; }
+        if !self.valid {
+            return None;
+        }
         let (gx, gy) = self.world_to_grid(x, y)?;
         let tile = &self.tiles[gx][gy];
-        if tile.has_creature { Some(tile.creature_id) } else { None }
+        if tile.has_creature {
+            Some(tile.creature_id)
+        } else {
+            None
+        }
     }
 
     /// Convert grid index back to world position.
@@ -110,10 +118,13 @@ impl LocalMap {
         for (dx, dy) in offsets {
             let nx = gx as i32 + dx;
             let ny = gy as i32 + dy;
-            if nx >= 0 && ny >= 0 && (nx as usize) < MAP_WIDTH && (ny as usize) < MAP_HEIGHT {
-                if self.tiles[nx as usize][ny as usize].walkable {
-                    return true;
-                }
+            if nx >= 0
+                && ny >= 0
+                && (nx as usize) < MAP_WIDTH
+                && (ny as usize) < MAP_HEIGHT
+                && self.tiles[nx as usize][ny as usize].walkable
+            {
+                return true;
             }
         }
         false
@@ -146,7 +157,16 @@ pub fn parse_map_description(
         let mut skip = 0i32;
         for floor in (0..=7).rev() {
             let offset = (z as i32) - floor;
-            skip = parse_floor_description(msg, map, center, floor as u8, offset, skip, db, &mut parsed);
+            skip = parse_floor_description(
+                msg,
+                map,
+                center,
+                floor as u8,
+                offset,
+                skip,
+                db,
+                &mut parsed,
+            );
         }
     } else {
         // Underground
@@ -175,11 +195,14 @@ pub fn parse_map_scroll(
     direction: u8,
     db: &ItemDatabase,
 ) -> u32 {
-    if !map.valid { return 0; }
+    if !map.valid {
+        return 0;
+    }
 
     // Shift existing tiles in the grid to make room for the new edge
     match direction {
-        0x65 => { // North: shift everything down, new row at top (y=0)
+        0x65 => {
+            // North: shift everything down, new row at top (y=0)
             for x in 0..MAP_WIDTH {
                 for y in (1..MAP_HEIGHT).rev() {
                     map.tiles[x][y] = map.tiles[x][y - 1];
@@ -187,7 +210,8 @@ pub fn parse_map_scroll(
                 map.tiles[x][0] = TileInfo::default();
             }
         }
-        0x67 => { // South: shift everything up, new row at bottom (y=HEIGHT-1)
+        0x67 => {
+            // South: shift everything up, new row at bottom (y=HEIGHT-1)
             for x in 0..MAP_WIDTH {
                 for y in 0..MAP_HEIGHT - 1 {
                     map.tiles[x][y] = map.tiles[x][y + 1];
@@ -195,13 +219,15 @@ pub fn parse_map_scroll(
                 map.tiles[x][MAP_HEIGHT - 1] = TileInfo::default();
             }
         }
-        0x66 => { // East: shift everything left, new column at right (x=WIDTH-1)
+        0x66 => {
+            // East: shift everything left, new column at right (x=WIDTH-1)
             for x in 0..MAP_WIDTH - 1 {
                 map.tiles[x] = map.tiles[x + 1];
             }
             map.tiles[MAP_WIDTH - 1] = [TileInfo::default(); MAP_HEIGHT];
         }
-        0x68 => { // West: shift everything right, new column at left (x=0)
+        0x68 => {
+            // West: shift everything right, new column at left (x=0)
             for x in (1..MAP_WIDTH).rev() {
                 map.tiles[x] = map.tiles[x - 1];
             }
@@ -227,17 +253,19 @@ pub fn parse_map_scroll(
 
     // For each floor, parse only the new edge
     let (iter_x, iter_y): (Vec<usize>, Vec<usize>) = match direction {
-        0x65 => ((0..MAP_WIDTH).collect(), vec![0]),             // 1 row at top
+        0x65 => ((0..MAP_WIDTH).collect(), vec![0]), // 1 row at top
         0x67 => ((0..MAP_WIDTH).collect(), vec![MAP_HEIGHT - 1]), // 1 row at bottom
         0x66 => (vec![MAP_WIDTH - 1], (0..MAP_HEIGHT).collect()), // 1 column at right
-        0x68 => (vec![0], (0..MAP_HEIGHT).collect()),            // 1 column at left
+        0x68 => (vec![0], (0..MAP_HEIGHT).collect()), // 1 column at left
         _ => return 0,
     };
 
     for &floor in &floors {
         for &x in &iter_x {
             for &y in &iter_y {
-                if msg.remaining() < 2 { return parsed; }
+                if msg.remaining() < 2 {
+                    return parsed;
+                }
 
                 if skip > 0 {
                     skip -= 1;
@@ -286,7 +314,9 @@ fn parse_floor_description(
 
     for x in 0..MAP_WIDTH {
         for y in 0..MAP_HEIGHT {
-            if msg.remaining() < 2 { return skip; }
+            if msg.remaining() < 2 {
+                return skip;
+            }
 
             if skip > 0 {
                 skip -= 1;
@@ -349,7 +379,9 @@ fn parse_tile_description(msg: &mut InputMessage, db: &ItemDatabase) -> TilePars
     };
 
     for _stack_pos in 0..11 {
-        if msg.remaining() < 2 { break; }
+        if msg.remaining() < 2 {
+            break;
+        }
 
         let peek = msg.peek_u16();
         if peek >= 0xFF00 {
@@ -423,11 +455,11 @@ fn skip_item_attributes(msg: &mut InputMessage, info: &crate::appearances::ItemI
     if info.container && msg.remaining() >= 1 {
         let container_type = msg.get_u8();
         let extra = match container_type {
-            1 | 2 | 8 => 4,       // u32
-            3 | 9 => 8,           // 2× u32
-            10 => 8,              // 2× u32
-            11 => 12,             // 3× u32
-            _ => 0,               // type 0, 4: no extra
+            1 | 2 | 8 => 4, // u32
+            3 | 9 => 8,     // 2× u32
+            10 => 8,        // 2× u32
+            11 => 12,       // 3× u32
+            _ => 0,         // type 0, 4: no extra
         };
         if msg.remaining() >= extra {
             msg.skip(extra);
@@ -453,7 +485,9 @@ fn skip_item_attributes(msg: &mut InputMessage, info: &crate::appearances::ItemI
 /// Skip podium data (outfit + mount + direction + visibility).
 fn skip_podium(msg: &mut InputMessage) {
     // Outfit
-    if msg.remaining() < 2 { return; }
+    if msg.remaining() < 2 {
+        return;
+    }
     let look_type = msg.get_u16();
     if look_type != 0 {
         msg.skip(5.min(msg.remaining())); // head, body, legs, feet, addons
@@ -461,7 +495,9 @@ fn skip_podium(msg: &mut InputMessage) {
         msg.skip(2.min(msg.remaining())); // lookTypeEx
     }
     // Mount
-    if msg.remaining() < 2 { return; }
+    if msg.remaining() < 2 {
+        return;
+    }
     let mount_type = msg.get_u16();
     if mount_type != 0 {
         msg.skip(4.min(msg.remaining())); // head, body, legs, feet
@@ -472,66 +508,104 @@ fn skip_podium(msg: &mut InputMessage) {
 
 /// Skip unknown creature (0x61) data. Returns (creature_id, creature_type) if parsed.
 fn skip_unknown_creature(msg: &mut InputMessage) -> Option<(u32, u8)> {
-    if msg.remaining() < 10 { return None; }
+    if msg.remaining() < 10 {
+        return None;
+    }
     let _remove = msg.get_u32();
     let creature_id = msg.get_u32();
     let creature_type = msg.get_u8();
     let ret = Some((creature_id, creature_type));
     if creature_type == 3 || creature_type == 4 {
-        if msg.remaining() < 4 { return ret; }
+        if msg.remaining() < 4 {
+            return ret;
+        }
         msg.skip(4);
     }
     let _name = msg.get_string();
-    if msg.remaining() < 2 { return ret; }
+    if msg.remaining() < 2 {
+        return ret;
+    }
     msg.skip(2);
     skip_outfit(msg);
     skip_mount(msg);
-    if msg.remaining() < 4 { return ret; }
+    if msg.remaining() < 4 {
+        return ret;
+    }
     msg.skip(4);
     skip_creature_icons(msg);
-    if msg.remaining() < 3 { return ret; }
+    if msg.remaining() < 3 {
+        return ret;
+    }
     msg.skip(3);
-    if msg.remaining() < 1 { return ret; }
+    if msg.remaining() < 1 {
+        return ret;
+    }
     let ct2 = msg.get_u8();
-    if ct2 == 0 && msg.remaining() >= 1 { msg.skip(1); }
-    if (ct2 == 3 || ct2 == 4) && msg.remaining() >= 4 { msg.skip(4); }
-    if msg.remaining() >= 3 { msg.skip(3); }
-    if msg.remaining() >= 1 { msg.skip(1); }
+    if ct2 == 0 && msg.remaining() >= 1 {
+        msg.skip(1);
+    }
+    if (ct2 == 3 || ct2 == 4) && msg.remaining() >= 4 {
+        msg.skip(4);
+    }
+    if msg.remaining() >= 3 {
+        msg.skip(3);
+    }
+    if msg.remaining() >= 1 {
+        msg.skip(1);
+    }
     ret
 }
 
 /// Skip outdated creature (0x62) data. Returns (creature_id, creature_type).
 /// The creature_type comes from the second type byte (after skull/shield).
 fn skip_outdated_creature(msg: &mut InputMessage) -> Option<(u32, u8)> {
-    if msg.remaining() < 6 { return None; }
+    if msg.remaining() < 6 {
+        return None;
+    }
     let creature_id = msg.get_u32();
     msg.skip(2); // health percent + direction
 
     skip_outfit(msg);
     skip_mount(msg);
 
-    if msg.remaining() < 4 { return Some((creature_id, 255)); }
+    if msg.remaining() < 4 {
+        return Some((creature_id, 255));
+    }
     msg.skip(4); // light + color + speed
 
     skip_creature_icons(msg);
 
-    if msg.remaining() < 2 { return Some((creature_id, 255)); }
+    if msg.remaining() < 2 {
+        return Some((creature_id, 255));
+    }
     msg.skip(2); // skull + party shield
 
     // creatureType (from AddCreature second type byte)
-    if msg.remaining() < 1 { return Some((creature_id, 255)); }
+    if msg.remaining() < 1 {
+        return Some((creature_id, 255));
+    }
     let ct2 = msg.get_u8();
-    if ct2 == 0 && msg.remaining() >= 1 { msg.skip(1); } // vocationId
-    if (ct2 == 3 || ct2 == 4) && msg.remaining() >= 4 { msg.skip(4); } // masterId
+    if ct2 == 0 && msg.remaining() >= 1 {
+        msg.skip(1);
+    } // vocationId
+    if (ct2 == 3 || ct2 == 4) && msg.remaining() >= 4 {
+        msg.skip(4);
+    } // masterId
 
-    if msg.remaining() >= 3 { msg.skip(3); }
-    if msg.remaining() >= 1 { msg.skip(1); }
+    if msg.remaining() >= 3 {
+        msg.skip(3);
+    }
+    if msg.remaining() >= 1 {
+        msg.skip(1);
+    }
 
     Some((creature_id, ct2))
 }
 
 fn skip_outfit(msg: &mut InputMessage) {
-    if msg.remaining() < 2 { return; }
+    if msg.remaining() < 2 {
+        return;
+    }
     let look_type = msg.get_u16();
     if look_type != 0 {
         msg.skip(5.min(msg.remaining()));
@@ -541,7 +615,9 @@ fn skip_outfit(msg: &mut InputMessage) {
 }
 
 fn skip_mount(msg: &mut InputMessage) {
-    if msg.remaining() < 2 { return; }
+    if msg.remaining() < 2 {
+        return;
+    }
     let mount = msg.get_u16();
     if mount != 0 {
         msg.skip(4.min(msg.remaining()));
@@ -549,11 +625,15 @@ fn skip_mount(msg: &mut InputMessage) {
 }
 
 fn skip_creature_icons(msg: &mut InputMessage) {
-    if msg.remaining() < 1 { return; }
+    if msg.remaining() < 1 {
+        return;
+    }
     let count = msg.get_u8();
     for _ in 0..count {
         // Each icon: u8 type + u8 category + u16 count
-        if msg.remaining() < 4 { break; }
+        if msg.remaining() < 4 {
+            break;
+        }
         msg.skip(4);
     }
 }
@@ -607,9 +687,18 @@ impl PartialOrd for AStarNode {
 /// Find a path from start to goal using A* on the local map.
 /// Returns a Vec of auto-walk direction codes, or None if no path found.
 /// Max path length is 30 steps (Tibia client limit).
-pub fn find_path(map: &LocalMap, start: Position, goal: Position, max_steps: usize) -> Option<Vec<u8>> {
-    if !map.valid { return None; }
-    if start.z != goal.z { return None; } // Can't pathfind across floors
+pub fn find_path(
+    map: &LocalMap,
+    start: Position,
+    goal: Position,
+    max_steps: usize,
+) -> Option<Vec<u8>> {
+    if !map.valid {
+        return None;
+    }
+    if start.z != goal.z {
+        return None;
+    } // Can't pathfind across floors
 
     // max_steps is in cardinal-equivalent cost (diagonal=3, cardinal=1)
     let max_cost = (max_steps as u32).min(30) * 3;
@@ -641,11 +730,15 @@ pub fn find_path(map: &LocalMap, start: Position, goal: Position, max_steps: usi
             return Some(reconstruct_path(&came_from, sx, sy, gx, gy));
         }
 
-        if visited[cx][cy] { continue; }
+        if visited[cx][cy] {
+            continue;
+        }
         visited[cx][cy] = true;
 
         let current_g = g_cost[cx][cy];
-        if current_g >= max_cost { continue; }
+        if current_g >= max_cost {
+            continue;
+        }
 
         for &(dx, dy, dir) in &NEIGHBORS {
             let nx = cx as i32 + dx;
@@ -656,9 +749,13 @@ pub fn find_path(map: &LocalMap, start: Position, goal: Position, max_steps: usi
             let nx = nx as usize;
             let ny = ny as usize;
 
-            if !map.tiles[nx][ny].walkable { continue; }
+            if !map.tiles[nx][ny].walkable {
+                continue;
+            }
             // Tiles blocked 3+ times are treated as walls (temporarily impassable)
-            if map.tiles[nx][ny].blocked_count >= 3 { continue; }
+            if map.tiles[nx][ny].blocked_count >= 3 {
+                continue;
+            }
 
             // Diagonal corner-cutting check: Tibia rejects diagonal movement
             // when either adjacent cardinal tile is blocked.
@@ -678,16 +775,21 @@ pub fn find_path(map: &LocalMap, start: Position, goal: Position, max_steps: usi
 
             // Tiles with creatures block movement (except the goal tile itself)
             // Players/bots (creature_type=0) are soft-blocked (high cost, not wall)
-            if map.tiles[nx][ny].has_creature && (nx != gx || ny != gy) {
-                if map.tiles[nx][ny].creature_type != 0 {
-                    continue; // Monsters/NPCs are hard blocks
-                }
-                // Players/bots: allow path through but add penalty cost
-                // (they might move out of the way by the time we get there)
+            if map.tiles[nx][ny].has_creature
+                && (nx != gx || ny != gy)
+                && map.tiles[nx][ny].creature_type != 0
+            {
+                continue; // Monsters/NPCs are hard blocks
             }
+            // Players/bots: allow path through but add penalty cost
+            // (they might move out of the way by the time we get there)
             // Stair tiles: skip unless it's the goal
-            if map.tiles[nx][ny].is_stair && (nx != gx || ny != gy) { continue; }
-            if visited[nx][ny] { continue; }
+            if map.tiles[nx][ny].is_stair && (nx != gx || ny != gy) {
+                continue;
+            }
+            if visited[nx][ny] {
+                continue;
+            }
             let mut step_cost: u32 = if is_diagonal { 3 } else { 1 };
             // Penalize tiles with other players/bots — prefer paths without them
             if map.tiles[nx][ny].has_creature && map.tiles[nx][ny].creature_type == 0 {
@@ -698,7 +800,11 @@ pub fn find_path(map: &LocalMap, start: Position, goal: Position, max_steps: usi
                 g_cost[nx][ny] = new_g;
                 came_from[nx][ny] = (cx as u8, cy as u8, dir);
                 let f = new_g + heuristic(nx, ny, gx, gy);
-                open.push(AStarNode { cost: f, x: nx as u16, y: ny as u16 });
+                open.push(AStarNode {
+                    cost: f,
+                    x: nx as u16,
+                    y: ny as u16,
+                });
             }
         }
     }
@@ -718,8 +824,10 @@ fn heuristic(ax: usize, ay: usize, bx: usize, by: usize) -> u32 {
 
 fn reconstruct_path(
     came_from: &[[(u8, u8, u8); MAP_HEIGHT]; MAP_WIDTH],
-    sx: usize, sy: usize,
-    gx: usize, gy: usize,
+    sx: usize,
+    sy: usize,
+    gx: usize,
+    gy: usize,
 ) -> Vec<u8> {
     let mut path = Vec::new();
     let (mut cx, mut cy) = (gx, gy);
@@ -729,7 +837,9 @@ fn reconstruct_path(
         path.push(dir);
         cx = px as usize;
         cy = py as usize;
-        if path.len() > 30 { break; }
+        if path.len() > 30 {
+            break;
+        }
     }
 
     path.reverse();
@@ -747,32 +857,51 @@ pub fn is_monster_id(id: u32) -> bool {
 /// Find the best creature to attack on the local map.
 /// Uses scoring: distance (closer=better) + adjacent bonus + target stickiness.
 /// `current_target`: creature we're currently attacking (gets +3 bonus to avoid switching).
-pub fn find_best_creature(map: &LocalMap, bot_pos: Position, player_id: u32, current_target: u32) -> Option<(u32, Position)> {
-    if !map.valid { return None; }
+pub fn find_best_creature(
+    map: &LocalMap,
+    bot_pos: Position,
+    player_id: u32,
+    current_target: u32,
+) -> Option<(u32, Position)> {
+    if !map.valid {
+        return None;
+    }
 
     let mut best: Option<(u32, Position, i32)> = None;
 
     for gx in 0..MAP_WIDTH {
         for gy in 0..MAP_HEIGHT {
             let tile = &map.tiles[gx][gy];
-            if !tile.has_creature || tile.creature_id == 0 { continue; }
-            if tile.creature_id == player_id { continue; }
+            if !tile.has_creature || tile.creature_id == 0 {
+                continue;
+            }
+            if tile.creature_id == player_id {
+                continue;
+            }
             // Use creature_type from protocol (1=monster, 3/4=summon) instead of ID range.
             // Fallback to is_monster_id for creatures added via 0x6A (no type info).
             let is_attackable = match tile.creature_type {
-                1 | 3 | 4 => true,  // monster or summon
-                0 | 2 => false,     // player or NPC
+                1 | 3 | 4 => true,                    // monster or summon
+                0 | 2 => false,                       // player or NPC
                 _ => is_monster_id(tile.creature_id), // unknown type, use ID range
             };
-            if !is_attackable { continue; }
+            if !is_attackable {
+                continue;
+            }
 
             let pos = map.grid_to_world(gx, gy);
-            let dist = (pos.x as i32 - bot_pos.x as i32).abs()
+            let dist = (pos.x as i32 - bot_pos.x as i32)
+                .abs()
                 .max((pos.y as i32 - bot_pos.y as i32).abs());
 
             let mut score: i32 = 100 - dist;
-            if dist <= 1 { score += 10; }      // Adjacent (melee range)
-            else if dist <= 3 { score += 5; }   // Close range
+            if dist <= 1 {
+                score += 10;
+            }
+            // Adjacent (melee range)
+            else if dist <= 3 {
+                score += 5;
+            } // Close range
             if tile.creature_id == current_target && current_target != 0 {
                 score += 3; // Stickiness: prefer current target
             }
@@ -788,22 +917,32 @@ pub fn find_best_creature(map: &LocalMap, bot_pos: Position, player_id: u32, cur
 
 /// Find a walkable tile adjacent to the target, closest to the bot.
 /// Used for chase-to-melee: bot walks to this tile to attack the target.
-pub fn find_adjacent_walkable(map: &LocalMap, target: Position, bot_pos: Position) -> Option<Position> {
-    if !map.valid { return None; }
+pub fn find_adjacent_walkable(
+    map: &LocalMap,
+    target: Position,
+    bot_pos: Position,
+) -> Option<Position> {
+    if !map.valid {
+        return None;
+    }
 
     let mut best: Option<(Position, i32)> = None;
 
     for &(dx, dy, _) in &NEIGHBORS {
         let nx = target.x as i32 + dx;
         let ny = target.y as i32 + dy;
-        if nx < 0 || ny < 0 || nx > u16::MAX as i32 || ny > u16::MAX as i32 { continue; }
+        if nx < 0 || ny < 0 || nx > u16::MAX as i32 || ny > u16::MAX as i32 {
+            continue;
+        }
 
         let wx = nx as u16;
         let wy = ny as u16;
 
         if let Some((gx, gy)) = map.world_to_grid(wx, wy) {
             let tile = &map.tiles[gx][gy];
-            if !tile.walkable || tile.has_creature { continue; }
+            if !tile.walkable || tile.has_creature {
+                continue;
+            }
 
             // Diagonal corner-cutting check: skip if either cardinal neighbor is blocked
             let is_diagonal = dx != 0 && dy != 0;
@@ -817,14 +956,25 @@ pub fn find_adjacent_walkable(map: &LocalMap, target: Position, bot_pos: Positio
                         true // out of viewport = treat as blocked
                     }
                 };
-                if check_blocked((tx + dx) as u16, target.y) || check_blocked(target.x, (ty + dy) as u16) {
+                if check_blocked((tx + dx) as u16, target.y)
+                    || check_blocked(target.x, (ty + dy) as u16)
+                {
                     continue;
                 }
             }
 
-            let dist = (wx as i32 - bot_pos.x as i32).abs().max((wy as i32 - bot_pos.y as i32).abs());
+            let dist = (wx as i32 - bot_pos.x as i32)
+                .abs()
+                .max((wy as i32 - bot_pos.y as i32).abs());
             if best.is_none() || dist < best.unwrap().1 {
-                best = Some((Position { x: wx, y: wy, z: target.z }, dist));
+                best = Some((
+                    Position {
+                        x: wx,
+                        y: wy,
+                        z: target.z,
+                    },
+                    dist,
+                ));
             }
         }
     }

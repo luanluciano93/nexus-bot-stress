@@ -72,7 +72,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             Some((x, y, z)) => println!(
                 "Spectate mode: first {} bot(s) will park at ({},{},z{}) [idle-ms={}]",
                 config.spectators.min(config.bot_count),
-                x, y, z, config.spectator_idle_ms
+                x,
+                y,
+                z,
+                config.spectator_idle_ms
             ),
             None => println!(
                 "Spectate mode: first {} bot(s) will stay at their natural spawn [idle-ms={}]",
@@ -91,20 +94,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let global_start = std::time::Instant::now();
 
     // Load item database from appearances.dat if provided
-    let item_db: Option<Arc<appearances::ItemDatabase>> = if let Some(path) = &config.appearances_dat {
-        match appearances::ItemDatabase::load(std::path::Path::new(path)) {
-            Ok(db) => {
-                println!("Loaded {} items from appearances.dat", db.len());
-                Some(Arc::new(db))
+    let item_db: Option<Arc<appearances::ItemDatabase>> =
+        if let Some(path) = &config.appearances_dat {
+            match appearances::ItemDatabase::load(std::path::Path::new(path)) {
+                Ok(db) => {
+                    println!("Loaded {} items from appearances.dat", db.len());
+                    Some(Arc::new(db))
+                }
+                Err(e) => {
+                    eprintln!(
+                        "Warning: Failed to load appearances.dat: {}. Map parsing disabled.",
+                        e
+                    );
+                    None
+                }
             }
-            Err(e) => {
-                eprintln!("Warning: Failed to load appearances.dat: {}. Map parsing disabled.", e);
-                None
-            }
-        }
-    } else {
-        None
-    };
+        } else {
+            None
+        };
 
     println!("========================================");
     println!("  Nexus Bot Stress v1.0.0");
@@ -255,7 +262,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     } else {
         let dashboard_handle = tokio::spawn(async move {
             let states = launch_handle.await.unwrap();
-            run_dashboard(dashboard_config, dashboard_metrics, states, dashboard_shutdown).await
+            run_dashboard(
+                dashboard_config,
+                dashboard_metrics,
+                states,
+                dashboard_shutdown,
+            )
+            .await
         });
         dashboard_handle.await??;
     }
@@ -268,7 +281,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if tile_atlas.is_enabled() {
         println!("  --- TileAtlas ---");
         println!("  Shared tiles:      {}", tile_atlas.len());
-        println!("  Stair radius:      {} tiles", config.shared_atlas_stair_radius);
+        println!(
+            "  Stair radius:      {} tiles",
+            config.shared_atlas_stair_radius
+        );
     } else {
         println!("  --- TileAtlas: disabled ---");
     }
@@ -280,7 +296,12 @@ fn print_summary(metrics: &BotMetrics, elapsed: Duration) {
     let secs = elapsed.as_secs().max(1);
     let mins = secs as f64 / 60.0;
     println!("\n========================================");
-    println!("  Final Summary  ({}h{:02}m{:02}s)", secs / 3600, (secs % 3600) / 60, secs % 60);
+    println!(
+        "  Final Summary  ({}h{:02}m{:02}s)",
+        secs / 3600,
+        (secs % 3600) / 60,
+        secs % 60
+    );
     println!("========================================");
 
     let sent = metrics.sent.load(Ordering::Relaxed);
@@ -302,14 +323,35 @@ fn print_summary(metrics: &BotMetrics, elapsed: Duration) {
     let a_ok = metrics.pathfind_success.load(Ordering::Relaxed);
 
     println!("  --- Network ---");
-    println!("  Packets Sent:      {} ({:.0}/min)", sent, sent as f64 / mins);
-    println!("  Packets Received:  {} ({:.0}/min)", recv, recv as f64 / mins);
-    println!("  Bytes In:          {:.1} MB", metrics.bytes_in.load(Ordering::Relaxed) as f64 / 1048576.0);
-    println!("  Bytes Out:         {:.1} MB", metrics.bytes_out.load(Ordering::Relaxed) as f64 / 1048576.0);
+    println!(
+        "  Packets Sent:      {} ({:.0}/min)",
+        sent,
+        sent as f64 / mins
+    );
+    println!(
+        "  Packets Received:  {} ({:.0}/min)",
+        recv,
+        recv as f64 / mins
+    );
+    println!(
+        "  Bytes In:          {:.1} MB",
+        metrics.bytes_in.load(Ordering::Relaxed) as f64 / 1048576.0
+    );
+    println!(
+        "  Bytes Out:         {:.1} MB",
+        metrics.bytes_out.load(Ordering::Relaxed) as f64 / 1048576.0
+    );
     println!("  --- Connection ---");
-    println!("  Login OK:          {} | Fail: {} | Disc: {} | Reconn: {}", logins, fails, disconnects, reconnects);
+    println!(
+        "  Login OK:          {} | Fail: {} | Disc: {} | Reconn: {}",
+        logins, fails, disconnects, reconnects
+    );
     println!("  Disc/min:          {:.2}", disconnects as f64 / mins);
-    println!("  Pingbacks:         {} ({:.0}/min)", pingbacks, pingbacks as f64 / mins);
+    println!(
+        "  Pingbacks:         {} ({:.0}/min)",
+        pingbacks,
+        pingbacks as f64 / mins
+    );
     let dmg_taken = metrics.damage_taken_events.load(Ordering::Relaxed);
     let dmg_dealt = metrics.damage_dealt_events.load(Ordering::Relaxed);
     let monsters_tgt = metrics.monsters_targeted.load(Ordering::Relaxed);
@@ -327,43 +369,130 @@ fn print_summary(metrics: &BotMetrics, elapsed: Duration) {
     let spectator_says = metrics.spectator_says.load(Ordering::Relaxed);
 
     println!("  --- Actions ---");
-    println!("  Walks:             {} ({:.0}/min)", walks, walks as f64 / mins);
-    println!("  Attacks:           {} ({:.0}/min)", attacks, attacks as f64 / mins);
-    println!("  Spells:            {} ({:.0}/min)", spells, spells as f64 / mins);
-    println!("  Chats:             {} ({:.0}/min)", chats, chats as f64 / mins);
-    println!("  Runes:             {} ({:.0}/min)", runes, runes as f64 / mins);
-    println!("  Buffs:             {} ({:.0}/min)", buffs, buffs as f64 / mins);
-    println!("  Strafes:           {} ({:.0}/min)", strafes, strafes as f64 / mins);
-    println!("  Cont open:         {} ({:.0}/min)", containers_opened, containers_opened as f64 / mins);
-    println!("  Cont close:        {} ({:.0}/min)", containers_closed, containers_closed as f64 / mins);
-    println!("  Looks:             {} ({:.0}/min)", looks, looks as f64 / mins);
-    println!("  SpectatorSays:     {} ({:.0}/min)", spectator_says, spectator_says as f64 / mins);
+    println!(
+        "  Walks:             {} ({:.0}/min)",
+        walks,
+        walks as f64 / mins
+    );
+    println!(
+        "  Attacks:           {} ({:.0}/min)",
+        attacks,
+        attacks as f64 / mins
+    );
+    println!(
+        "  Spells:            {} ({:.0}/min)",
+        spells,
+        spells as f64 / mins
+    );
+    println!(
+        "  Chats:             {} ({:.0}/min)",
+        chats,
+        chats as f64 / mins
+    );
+    println!(
+        "  Runes:             {} ({:.0}/min)",
+        runes,
+        runes as f64 / mins
+    );
+    println!(
+        "  Buffs:             {} ({:.0}/min)",
+        buffs,
+        buffs as f64 / mins
+    );
+    println!(
+        "  Strafes:           {} ({:.0}/min)",
+        strafes,
+        strafes as f64 / mins
+    );
+    println!(
+        "  Cont open:         {} ({:.0}/min)",
+        containers_opened,
+        containers_opened as f64 / mins
+    );
+    println!(
+        "  Cont close:        {} ({:.0}/min)",
+        containers_closed,
+        containers_closed as f64 / mins
+    );
+    println!(
+        "  Looks:             {} ({:.0}/min)",
+        looks,
+        looks as f64 / mins
+    );
+    println!(
+        "  SpectatorSays:     {} ({:.0}/min)",
+        spectator_says,
+        spectator_says as f64 / mins
+    );
     println!("  Heals:             {}", heals);
-    println!("  Potions Used:      {} ({:.0}/min)", potions, potions as f64 / mins);
-    println!("  Chase Walks:       {} ({:.0}/min)", chase, chase as f64 / mins);
+    println!(
+        "  Potions Used:      {} ({:.0}/min)",
+        potions,
+        potions as f64 / mins
+    );
+    println!(
+        "  Chase Walks:       {} ({:.0}/min)",
+        chase,
+        chase as f64 / mins
+    );
     println!("  --- Combat ---");
-    println!("  Monsters Targeted: {} ({:.0}/min)", monsters_tgt, monsters_tgt as f64 / mins);
-    println!("  Damage Dealt:      {} hits ({:.0}/min)", dmg_dealt, dmg_dealt as f64 / mins);
-    println!("  Damage Taken:      {} hits ({:.0}/min)", dmg_taken, dmg_taken as f64 / mins);
+    println!(
+        "  Monsters Targeted: {} ({:.0}/min)",
+        monsters_tgt,
+        monsters_tgt as f64 / mins
+    );
+    println!(
+        "  Damage Dealt:      {} hits ({:.0}/min)",
+        dmg_dealt,
+        dmg_dealt as f64 / mins
+    );
+    println!(
+        "  Damage Taken:      {} hits ({:.0}/min)",
+        dmg_taken,
+        dmg_taken as f64 / mins
+    );
     println!("  --- Exploration ---");
     println!("  Tiles Parsed:      {}", tiles);
-    println!("  A* Attempts:       {} | Success: {} ({:.0}%)", a_try, a_ok,
-        if a_try > 0 { a_ok as f64 * 100.0 / a_try as f64 } else { 0.0 });
+    println!(
+        "  A* Attempts:       {} | Success: {} ({:.0}%)",
+        a_try,
+        a_ok,
+        if a_try > 0 {
+            a_ok as f64 * 100.0 / a_try as f64
+        } else {
+            0.0
+        }
+    );
     println!("  Floor Changes:     {}", floor_chg);
     println!("  Teleports:         {}", teleports);
     println!("  Blocked Walks:     {}", blocked);
-    println!("  Max Distance:      {} tiles", metrics.max_distance_from_spawn.load(Ordering::Relaxed));
-    println!("  Unique Positions:  {}", metrics.unique_positions.load(Ordering::Relaxed));
-    println!("  Explore Resets:    {}", metrics.exploration_resets.load(Ordering::Relaxed));
+    println!(
+        "  Max Distance:      {} tiles",
+        metrics.max_distance_from_spawn.load(Ordering::Relaxed)
+    );
+    println!(
+        "  Unique Positions:  {}",
+        metrics.unique_positions.load(Ordering::Relaxed)
+    );
+    println!(
+        "  Explore Resets:    {}",
+        metrics.exploration_resets.load(Ordering::Relaxed)
+    );
     println!("  --- Server Response Time (SRT) ---");
     println!("  Avg SRT:           {:.0}ms", metrics.avg_srt_ms());
     println!("  Last SRT:          {:.0}ms", metrics.last_srt_ms());
     println!("  Max SRT:           {:.0}ms", metrics.max_srt_ms());
-    println!("  Samples:           {}", metrics.srt_count.load(Ordering::Relaxed));
+    println!(
+        "  Samples:           {}",
+        metrics.srt_count.load(Ordering::Relaxed)
+    );
     println!("  --- Network Latency (TCP connect) ---");
     println!("  Avg Latency:       {:.1}ms", metrics.avg_net_latency_ms());
     println!("  Max Latency:       {:.1}ms", metrics.max_net_latency_ms());
-    println!("  Samples:           {}", metrics.net_latency_count.load(Ordering::Relaxed));
+    println!(
+        "  Samples:           {}",
+        metrics.net_latency_count.load(Ordering::Relaxed)
+    );
     println!("  --- Performance ---");
     println!("  Avg Drain:         {:.2}ms", metrics.avg_drain_ms());
     println!("  Max Lag:           {:.2}ms", metrics.max_send_lag_ms());
@@ -374,16 +503,37 @@ fn print_summary(metrics: &BotMetrics, elapsed: Duration) {
     let spec_parked = metrics.spectator_bots_at_target.load(Ordering::Relaxed);
     if spec_packets > 0 || spec_parked > 0 {
         let spec_bytes = metrics.spectator_bytes_rx_total.load(Ordering::Relaxed);
-        let spec_creature = metrics.spectator_creature_broadcasts_seen.load(Ordering::Relaxed);
+        let spec_creature = metrics
+            .spectator_creature_broadcasts_seen
+            .load(Ordering::Relaxed);
         let spec_effects = metrics.spectator_effects_seen.load(Ordering::Relaxed);
         let spec_text = metrics.spectator_text_messages_seen.load(Ordering::Relaxed);
         println!("  --- Spectate Convergence ---");
         println!("  Spectators parked: {}", spec_parked);
-        println!("  Packets Rx:        {} ({:.0}/min)", spec_packets, spec_packets as f64 / mins);
-        println!("  Bytes Rx:          {:.2} MB", spec_bytes as f64 / 1048576.0);
-        println!("  Creature 0x6D:     {} ({:.0}/min)", spec_creature, spec_creature as f64 / mins);
-        println!("  Effects 0x83:      {} ({:.0}/min)", spec_effects, spec_effects as f64 / mins);
-        println!("  Text 0xB4:         {} ({:.0}/min)", spec_text, spec_text as f64 / mins);
+        println!(
+            "  Packets Rx:        {} ({:.0}/min)",
+            spec_packets,
+            spec_packets as f64 / mins
+        );
+        println!(
+            "  Bytes Rx:          {:.2} MB",
+            spec_bytes as f64 / 1048576.0
+        );
+        println!(
+            "  Creature 0x6D:     {} ({:.0}/min)",
+            spec_creature,
+            spec_creature as f64 / mins
+        );
+        println!(
+            "  Effects 0x83:      {} ({:.0}/min)",
+            spec_effects,
+            spec_effects as f64 / mins
+        );
+        println!(
+            "  Text 0xB4:         {} ({:.0}/min)",
+            spec_text,
+            spec_text as f64 / mins
+        );
     }
 
     // Spell-index coverage — only print when realistic chat actually fired.
@@ -394,7 +544,13 @@ fn print_summary(metrics: &BotMetrics, elapsed: Duration) {
     let chats_rs = metrics.chats_real_spell.load(Ordering::Relaxed);
     let chats_total = chats_ns + chats_lm + chats_rs;
     if chats_total > 0 {
-        let pct = |n: u64| if chats_total > 0 { n as f64 * 100.0 / chats_total as f64 } else { 0.0 };
+        let pct = |n: u64| {
+            if chats_total > 0 {
+                n as f64 * 100.0 / chats_total as f64
+            } else {
+                0.0
+            }
+        };
         println!("  --- Chat Pool Distribution (realistic) ---");
         println!("  Non-spell:         {} ({:.1}%)", chats_ns, pct(chats_ns));
         println!("  Letter-miss:       {} ({:.1}%)", chats_lm, pct(chats_lm));
@@ -460,7 +616,8 @@ async fn run_dashboard(
             if let Event::Key(key) = event::read()? {
                 if key.code == KeyCode::Char('q')
                     || key.code == KeyCode::Esc
-                    || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
+                    || (key.code == KeyCode::Char('c')
+                        && key.modifiers.contains(KeyModifiers::CONTROL))
                 {
                     shutdown.cancel();
                     break;
@@ -481,11 +638,18 @@ async fn run_dashboard(
         last_bytes_out = bytes_out;
         last_packets_in = packets_in;
 
-        let in_world_count = bot_states.iter().filter(|s| s.in_world.load(Ordering::Relaxed)).count();
-        let logged_in_count = bot_states.iter().filter(|s| s.logged_in.load(Ordering::Relaxed)).count();
+        let in_world_count = bot_states
+            .iter()
+            .filter(|s| s.in_world.load(Ordering::Relaxed))
+            .count();
+        let logged_in_count = bot_states
+            .iter()
+            .filter(|s| s.logged_in.load(Ordering::Relaxed))
+            .count();
         let target = config.bot_count;
 
-        let tracked_monsters: usize = bot_states.iter()
+        let tracked_monsters: usize = bot_states
+            .iter()
             .map(|s| s.creatures_tracked.load(Ordering::Relaxed) as usize)
             .sum();
 
@@ -495,12 +659,18 @@ async fn run_dashboard(
             let mut mana_sum: u64 = 0;
             let mut count: u64 = 0;
             for s in &bot_states {
-                if !s.in_world.load(Ordering::Relaxed) { continue; }
+                if !s.in_world.load(Ordering::Relaxed) {
+                    continue;
+                }
                 let max_hp = s.max_health.load(Ordering::Relaxed);
                 let max_mana = s.max_mana.load(Ordering::Relaxed);
                 if max_hp > 0 {
                     hp_sum += s.health.load(Ordering::Relaxed) as u64 * 100 / max_hp as u64;
-                    mana_sum += if max_mana > 0 { s.mana.load(Ordering::Relaxed) as u64 * 100 / max_mana as u64 } else { 0 };
+                    mana_sum += if max_mana > 0 {
+                        s.mana.load(Ordering::Relaxed) as u64 * 100 / max_mana as u64
+                    } else {
+                        0
+                    };
                     count += 1;
                 }
             }
@@ -512,8 +682,11 @@ async fn run_dashboard(
         };
 
         // Sample position from first in-world bot
-        let (sample_x, sample_y, sample_z) = bot_states.iter()
-            .find(|s| s.in_world.load(Ordering::Relaxed) && s.position_known.load(Ordering::Relaxed))
+        let (sample_x, sample_y, sample_z) = bot_states
+            .iter()
+            .find(|s| {
+                s.in_world.load(Ordering::Relaxed) && s.position_known.load(Ordering::Relaxed)
+            })
             .map(|s| s.get_position())
             .unwrap_or((0, 0, 0));
 
@@ -529,15 +702,27 @@ async fn run_dashboard(
         let mut taking_damage = 0usize;
         for s in &bot_states {
             if let Ok(t) = s.last_attack.try_lock() {
-                if t.elapsed() < threshold { active_attackers += 1; }
+                if t.elapsed() < threshold {
+                    active_attackers += 1;
+                }
             }
             if let Ok(t) = s.last_damage.try_lock() {
-                if t.elapsed() < threshold { taking_damage += 1; }
+                if t.elapsed() < threshold {
+                    taking_damage += 1;
+                }
             }
         }
 
-        let pct_attacking = if in_world_count > 0 { active_attackers as f64 * 100.0 / in_world_count as f64 } else { 0.0 };
-        let pct_damage = if in_world_count > 0 { taking_damage as f64 * 100.0 / in_world_count as f64 } else { 0.0 };
+        let pct_attacking = if in_world_count > 0 {
+            active_attackers as f64 * 100.0 / in_world_count as f64
+        } else {
+            0.0
+        };
+        let pct_damage = if in_world_count > 0 {
+            taking_damage as f64 * 100.0 / in_world_count as f64
+        } else {
+            0.0
+        };
 
         // System metrics — throttle sysinfo to every 5th frame (expensive on Windows)
         frame_count += 1;
@@ -546,7 +731,10 @@ async fn run_dashboard(
         }
         let (cpu_usage, ram_mb) = if let Some(pid) = pid {
             if let Some(process) = sys.process(pid) {
-                (process.cpu_usage() as f64, process.memory() as f64 / 1024.0 / 1024.0)
+                (
+                    process.cpu_usage() as f64,
+                    process.memory() as f64 / 1024.0 / 1024.0,
+                )
             } else {
                 (0.0, 0.0)
             }
@@ -580,7 +768,7 @@ async fn run_dashboard(
 
             let chunks = Layout::default()
                 .constraints([
-                    Constraint::Length(3),  // title
+                    Constraint::Length(3), // title
                     Constraint::Min(10),   // metrics table
                     Constraint::Length(5), // failure reasons
                 ])
@@ -589,8 +777,13 @@ async fn run_dashboard(
             // Title
             let title = Paragraph::new(Line::from(vec![
                 Span::styled(
-                    format!(" Nexus Bot Stress v1.0.0 — Tibia {} ", config.client_version_string),
-                    Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD),
+                    format!(
+                        " Nexus Bot Stress v1.0.0 — Tibia {} ",
+                        config.client_version_string
+                    ),
+                    Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     format!("  Uptime: {}  ", uptime_str),
@@ -598,28 +791,48 @@ async fn run_dashboard(
                 ),
                 Span::styled("Press 'q' to quit", Style::default().fg(Color::DarkGray)),
             ]))
-            .block(Block::default().borders(Borders::ALL).border_style(Style::default().fg(Color::Yellow)));
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(Color::Yellow)),
+            );
             f.render_widget(title, chunks[0]);
 
             // Metrics table
             let header = Row::new(vec![
-                Cell::from("Metric").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
-                Cell::from("Value").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
-                Cell::from("Global Totals").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+                Cell::from("Metric").style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Cell::from("Value").style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Cell::from("Global Totals").style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                ),
             ]);
 
             let rows = vec![
                 Row::new(vec![
                     Cell::from("Status"),
-                    Cell::from(format!("In-World: {} | Logged: {} / {}", in_world_count, logged_in_count, target))
-                        .style(Style::default().fg(status_color)),
+                    Cell::from(format!(
+                        "In-World: {} | Logged: {} / {}",
+                        in_world_count, logged_in_count, target
+                    ))
+                    .style(Style::default().fg(status_color)),
                     Cell::from(format!(
                         "Disc: {} | Reconn: {} | OK: {} | Fail: {}",
                         metrics.disconnects.load(Ordering::Relaxed),
                         metrics.reconnects.load(Ordering::Relaxed),
                         login_successes,
                         login_failures,
-                    )).style(Style::default().fg(status_color)),
+                    ))
+                    .style(Style::default().fg(status_color)),
                 ]),
                 Row::new(vec![
                     Cell::from("Network"),
@@ -649,8 +862,17 @@ async fn run_dashboard(
                 ]),
                 Row::new(vec![
                     Cell::from("Vitals"),
-                    Cell::from(format!("Avg HP: {:.1}% | Avg Mana: {:.1}%", avg_hp_pct, avg_mana_pct))
-                        .style(Style::default().fg(if avg_hp_pct > 60.0 { Color::Green } else if avg_hp_pct > 30.0 { Color::Yellow } else { Color::Red })),
+                    Cell::from(format!(
+                        "Avg HP: {:.1}% | Avg Mana: {:.1}%",
+                        avg_hp_pct, avg_mana_pct
+                    ))
+                    .style(Style::default().fg(if avg_hp_pct > 60.0 {
+                        Color::Green
+                    } else if avg_hp_pct > 30.0 {
+                        Color::Yellow
+                    } else {
+                        Color::Red
+                    })),
                     Cell::from(format!(
                         "Heals: {} | Threshold: {}% HP",
                         metrics.heals.load(Ordering::Relaxed),
@@ -659,27 +881,42 @@ async fn run_dashboard(
                 ]),
                 Row::new(vec![
                     Cell::from("Engagement"),
-                    Cell::from(format!("Attacking: {:.1}% ({})", pct_attacking, active_attackers))
-                        .style(Style::default().fg(Color::Magenta)),
-                    Cell::from(format!("Taking Dmg: {:.1}% ({})", pct_damage, taking_damage))
-                        .style(Style::default().fg(Color::Red)),
+                    Cell::from(format!(
+                        "Attacking: {:.1}% ({})",
+                        pct_attacking, active_attackers
+                    ))
+                    .style(Style::default().fg(Color::Magenta)),
+                    Cell::from(format!(
+                        "Taking Dmg: {:.1}% ({})",
+                        pct_damage, taking_damage
+                    ))
+                    .style(Style::default().fg(Color::Red)),
                 ]),
                 Row::new(vec![
                     Cell::from("Timing"),
-                    Cell::from(format!("SRT: {:.0}/{:.0}/{:.0}ms | Net: {:.1}ms",
-                        metrics.avg_srt_ms(), metrics.last_srt_ms(), metrics.max_srt_ms(),
-                        metrics.avg_net_latency_ms()))
-                        .style(Style::default().fg(Color::Cyan)),
+                    Cell::from(format!(
+                        "SRT: {:.0}/{:.0}/{:.0}ms | Net: {:.1}ms",
+                        metrics.avg_srt_ms(),
+                        metrics.last_srt_ms(),
+                        metrics.max_srt_ms(),
+                        metrics.avg_net_latency_ms()
+                    ))
+                    .style(Style::default().fg(Color::Cyan)),
                     Cell::from(format!("CPU: {:.1}% | RAM: {:.1} MB", cpu_usage, ram_mb)),
                 ]),
                 Row::new(vec![
                     Cell::from("Tracking"),
-                    Cell::from(format!("Monsters: {} | Chase: {} | Potions: {}",
+                    Cell::from(format!(
+                        "Monsters: {} | Chase: {} | Potions: {}",
                         tracked_monsters,
                         metrics.chase_walks.load(Ordering::Relaxed),
                         metrics.potions_used.load(Ordering::Relaxed),
-                    )).style(Style::default().fg(Color::Green)),
-                    Cell::from(format!("Pingbacks: {}", metrics.pingbacks.load(Ordering::Relaxed))),
+                    ))
+                    .style(Style::default().fg(Color::Green)),
+                    Cell::from(format!(
+                        "Pingbacks: {}",
+                        metrics.pingbacks.load(Ordering::Relaxed)
+                    )),
                 ]),
                 Row::new(vec![
                     Cell::from("Exploration"),
@@ -688,8 +925,11 @@ async fn run_dashboard(
                         metrics.floor_changes.load(Ordering::Relaxed),
                         metrics.teleports.load(Ordering::Relaxed),
                         metrics.blocked_walks.load(Ordering::Relaxed),
-                        sample_x, sample_y, sample_z,
-                    )).style(Style::default().fg(Color::Cyan)),
+                        sample_x,
+                        sample_y,
+                        sample_z,
+                    ))
+                    .style(Style::default().fg(Color::Cyan)),
                     Cell::from(format!(
                         "Tiles: {} | A* {}/{} | MaxDist: {} | Uniq: {} | Resets: {}",
                         metrics.tiles_parsed.load(Ordering::Relaxed),
@@ -709,7 +949,9 @@ async fn run_dashboard(
                 let parked = metrics.spectator_bots_at_target.load(Ordering::Relaxed);
                 let spec_pkts = metrics.spectator_packets_rx_total.load(Ordering::Relaxed);
                 let spec_bytes = metrics.spectator_bytes_rx_total.load(Ordering::Relaxed);
-                let spec_creature = metrics.spectator_creature_broadcasts_seen.load(Ordering::Relaxed);
+                let spec_creature = metrics
+                    .spectator_creature_broadcasts_seen
+                    .load(Ordering::Relaxed);
                 let spec_effects = metrics.spectator_effects_seen.load(Ordering::Relaxed);
                 let spec_text = metrics.spectator_text_messages_seen.load(Ordering::Relaxed);
                 rows.push(Row::new(vec![
@@ -720,7 +962,8 @@ async fn run_dashboard(
                         config.spectators,
                         spec_pkts,
                         spec_bytes as f64 / 1048576.0,
-                    )).style(Style::default().fg(Color::Magenta)),
+                    ))
+                    .style(Style::default().fg(Color::Magenta)),
                     Cell::from(format!(
                         "0x6D: {} | 0x83: {} | 0xB4: {}",
                         spec_creature, spec_effects, spec_text,
@@ -756,12 +999,24 @@ async fn run_dashboard(
                     .join("  |  ")
             };
 
-            let failures = Paragraph::new(Line::from(vec![
-                Span::styled(failure_text, Style::default().fg(if login_failures > 0 { Color::Red } else { Color::Green })),
-            ]))
-            .block(Block::default().borders(Borders::ALL).title(" Login Failures ").border_style(
-                Style::default().fg(if login_failures > 0 { Color::Red } else { Color::DarkGray })
-            ));
+            let failures = Paragraph::new(Line::from(vec![Span::styled(
+                failure_text,
+                Style::default().fg(if login_failures > 0 {
+                    Color::Red
+                } else {
+                    Color::Green
+                }),
+            )]))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" Login Failures ")
+                    .border_style(Style::default().fg(if login_failures > 0 {
+                        Color::Red
+                    } else {
+                        Color::DarkGray
+                    })),
+            );
             f.render_widget(failures, chunks[2]);
         })?;
     }

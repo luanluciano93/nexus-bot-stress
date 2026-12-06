@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -17,8 +17,7 @@ use crate::crypto::xtea;
 use crate::explorer::{self, ExplorationMap, Explorer, ExplorerAction, WorldSnapshot};
 use crate::map::{self, LocalMap, Position};
 use crate::metrics::{
-    BotMetrics, ErrorCategory,
-    classify_game_login_error, classify_login_server_error,
+    classify_game_login_error, classify_login_server_error, BotMetrics, ErrorCategory,
 };
 use crate::network::message::{InputMessage, OutputMessage};
 use crate::protocol;
@@ -56,26 +55,93 @@ type Writer = Arc<Mutex<tokio::io::WriteHalf<TcpStream>>>;
 // Probability split is 60/30/10 — empirical from real Tibia chat logs.
 // =========================================================================
 const CHAT_POOL_NONSPELL: &[&str] = &[
-    "ok", "tks", "vamos", "lol", "hi all", "monstro forte", "boa", "ja vou",
-    "tudo bem?", "ate logo", "ngm aqui", "que sorte", "pra que", "ta loko",
-    "morri ngc", "nivel?", "preciso de ajuda", "alguem aqui", "fui",
-    "good", "nice", "wp", "gz", "obg", "cuida", "boa noite", "rsrs",
-    "kkk", "tlgd", "dale", "valeu", "blz", "show", "ja era", "voltei",
+    "ok",
+    "tks",
+    "vamos",
+    "lol",
+    "hi all",
+    "monstro forte",
+    "boa",
+    "ja vou",
+    "tudo bem?",
+    "ate logo",
+    "ngm aqui",
+    "que sorte",
+    "pra que",
+    "ta loko",
+    "morri ngc",
+    "nivel?",
+    "preciso de ajuda",
+    "alguem aqui",
+    "fui",
+    "good",
+    "nice",
+    "wp",
+    "gz",
+    "obg",
+    "cuida",
+    "boa noite",
+    "rsrs",
+    "kkk",
+    "tlgd",
+    "dale",
+    "valeu",
+    "blz",
+    "show",
+    "ja era",
+    "voltei",
 ];
 
 const CHAT_POOL_LETTER_MISS: &[&str] = &[
-    "exit now", "exotic plant", "exato!", "uta brincando", "alavanca quebrada",
-    "uta nada", "exori vex", "exori nada", "exura zero", "uth daki",
-    "altruismo", "exalto", "experto", "uniformes", "alimento",
-    "exemplo", "excessao", "extra", "utilize", "umbral", "alarme",
-    "executar", "ultimato", "agradecido", "apertado", "exibido",
+    "exit now",
+    "exotic plant",
+    "exato!",
+    "uta brincando",
+    "alavanca quebrada",
+    "uta nada",
+    "exori vex",
+    "exori nada",
+    "exura zero",
+    "uth daki",
+    "altruismo",
+    "exalto",
+    "experto",
+    "uniformes",
+    "alimento",
+    "exemplo",
+    "excessao",
+    "extra",
+    "utilize",
+    "umbral",
+    "alarme",
+    "executar",
+    "ultimato",
+    "agradecido",
+    "apertado",
+    "exibido",
 ];
 
 const CHAT_POOL_REAL_SPELL: &[&str] = &[
-    "exori", "exori gran", "exori mas", "exori min", "exori hur",
-    "exori ico", "exori vis", "exori frigo", "exori flam", "exori tera",
-    "exura", "exura gran", "exura ico", "exura san", "exura med",
-    "exeta res", "utito tempo", "utamo vita", "utura", "utura gran",
+    "exori",
+    "exori gran",
+    "exori mas",
+    "exori min",
+    "exori hur",
+    "exori ico",
+    "exori vis",
+    "exori frigo",
+    "exori flam",
+    "exori tera",
+    "exura",
+    "exura gran",
+    "exura ico",
+    "exura san",
+    "exura med",
+    "exeta res",
+    "utito tempo",
+    "utamo vita",
+    "utura",
+    "utura gran",
 ];
 
 #[derive(Copy, Clone, Debug)]
@@ -197,7 +263,8 @@ impl BotState {
     /// Atomically set position.
     #[inline]
     pub fn set_position(&self, x: u16, y: u16, z: u8) {
-        self.packed_position.store(Self::pack_pos(x, y, z), Ordering::Relaxed);
+        self.packed_position
+            .store(Self::pack_pos(x, y, z), Ordering::Relaxed);
     }
 
     /// Atomically update one axis of the position (e.g., y-1 for North).
@@ -207,7 +274,8 @@ impl BotState {
         let old = self.packed_position.load(Ordering::Relaxed);
         let (x, y, z) = Self::unpack_pos(old);
         let (nx, ny, nz) = f(x, y, z);
-        self.packed_position.store(Self::pack_pos(nx, ny, nz), Ordering::Relaxed);
+        self.packed_position
+            .store(Self::pack_pos(nx, ny, nz), Ordering::Relaxed);
     }
 
     fn new() -> Self {
@@ -362,13 +430,18 @@ impl TibiaBot {
         // Resolve the attack-spell choice once. `bot_index` is 1-based but
         // any positive offset works as a deterministic spread.
         let attack_pool = config.parsed_attack_spell_pool();
-        let attack_spell_choice = attack_pool[bot_index.saturating_sub(1) % attack_pool.len()].clone();
+        let attack_spell_choice =
+            attack_pool[bot_index.saturating_sub(1) % attack_pool.len()].clone();
         // Buff pool is only relevant when `--enable-buffs` is set AND the
         // CSV produces at least one entry. Otherwise we keep `None` so the
         // game loop short-circuits without allocating.
         let buff_choices = if config.enable_buffs {
             let parsed = config.parsed_buff_pool();
-            if parsed.is_empty() { None } else { Some(parsed) }
+            if parsed.is_empty() {
+                None
+            } else {
+                Some(parsed)
+            }
         } else {
             None
         };
@@ -574,7 +647,8 @@ impl TibiaBot {
             }
             Ok(Ok(s)) => s,
         };
-        self.metrics.record_net_latency(tcp_start.elapsed().as_micros() as u64);
+        self.metrics
+            .record_net_latency(tcp_start.elapsed().as_micros() as u64);
         // Disable Nagle's algorithm: reduces latency for small packets (important on high-RTT links)
         let _ = stream.set_nodelay(true);
 
@@ -612,7 +686,10 @@ impl TibiaBot {
         let block_count = u16::from_le_bytes(header) as usize;
         let body_size = block_count * 8 + 4; // 4 bytes checksum + blocks
         let mut challenge_msg = vec![0u8; body_size];
-        let body_fut = tokio::time::timeout(Duration::from_secs(10), stream.read_exact(&mut challenge_msg));
+        let body_fut = tokio::time::timeout(
+            Duration::from_secs(10),
+            stream.read_exact(&mut challenge_msg),
+        );
         let body_res = tokio::select! {
             r = body_fut => r,
             _ = self.shutdown.cancelled() => return Ok(()),
@@ -644,17 +721,20 @@ impl TibiaBot {
                 "Invalid challenge: len={}, bytes={:02X?}",
                 challenge_msg.len(),
                 &challenge_msg[..challenge_msg.len().min(12)]
-            ).into());
+            )
+            .into());
         }
 
         let timestamp = u32::from_le_bytes([
-            challenge_msg[6], challenge_msg[7], challenge_msg[8], challenge_msg[9],
+            challenge_msg[6],
+            challenge_msg[7],
+            challenge_msg[8],
+            challenge_msg[9],
         ]);
         let random_byte = challenge_msg[10];
 
         let mut rng = StdRng::from_entropy();
         let xtea_key: [u32; 4] = [rng.gen(), rng.gen(), rng.gen(), rng.gen()];
-        drop(rng);
 
         // Last chance to bail before we send the RSA login packet. Once the
         // server has the login packet it will commit a player session that
@@ -663,7 +743,15 @@ impl TibiaBot {
             return Ok(());
         }
 
-        self.send_game_login(&mut stream, &xtea_key, &session_key, &character_name, timestamp, random_byte).await?;
+        self.send_game_login(
+            &mut stream,
+            &xtea_key,
+            &session_key,
+            &character_name,
+            timestamp,
+            random_byte,
+        )
+        .await?;
 
         let (read_half, write_half) = tokio::io::split(stream);
         let writer: Writer = Arc::new(Mutex::new(write_half));
@@ -703,7 +791,7 @@ impl TibiaBot {
             })
         };
 
-        let game_task = spawn_task!(game_loop);  // unified: heal → combat → explore
+        let game_task = spawn_task!(game_loop); // unified: heal → combat → explore
         let ping_task = spawn_task!(ping_loop);
 
         tokio::select! {
@@ -744,7 +832,8 @@ impl TibiaBot {
                 // Transport failure (DNS, connection refused, timeout at
                 // reqwest layer, TLS error). Route to LoginHttpOther.
                 self.metrics.inc_error(ErrorCategory::LoginHttpOther);
-                self.metrics.record_login_failure(&format!("HTTP transport: {}", e));
+                self.metrics
+                    .record_login_failure(&format!("HTTP transport: {}", e));
                 return Err(Box::new(e));
             }
         };
@@ -762,7 +851,8 @@ impl TibiaBot {
                 ErrorCategory::LoginHttpOther
             };
             self.metrics.inc_error(cat);
-            self.metrics.record_login_failure(&format!("HTTP {}", status));
+            self.metrics
+                .record_login_failure(&format!("HTTP {}", status));
             return Err(format!("HTTP login failed: {} - {}", status, body).into());
         }
 
@@ -779,7 +869,8 @@ impl TibiaBot {
                     .pending_already_logged_in
                     .store(true, Ordering::Relaxed);
             }
-            self.metrics.record_login_failure(&format!("Server: {}", err));
+            self.metrics
+                .record_login_failure(&format!("Server: {}", err));
             return Err(format!("Login error: {}", err).into());
         }
         if let Some(err) = json.get("error").and_then(|v| v.as_str()) {
@@ -790,7 +881,8 @@ impl TibiaBot {
                     .pending_already_logged_in
                     .store(true, Ordering::Relaxed);
             }
-            self.metrics.record_login_failure(&format!("Server: {}", err));
+            self.metrics
+                .record_login_failure(&format!("Server: {}", err));
             return Err(format!("Login error: {}", err).into());
         }
 
@@ -835,20 +927,18 @@ impl TibiaBot {
             .and_then(|w| w.as_array())
         {
             if let Some(world) = worlds.first() {
-                if let Some(host) = world
+                if let Some(_host) = world
                     .get("externaladdress")
                     .or_else(|| world.get("ip"))
                     .or_else(|| world.get("host"))
                     .and_then(|v| v.as_str())
-                {
-                }
-                if let Some(port) = world
+                {}
+                if let Some(_port) = world
                     .get("externalport")
                     .or_else(|| world.get("port"))
                     .or_else(|| world.get("gameport"))
                     .and_then(|v| v.as_u64())
-                {
-                }
+                {}
             }
         }
 
@@ -890,8 +980,11 @@ impl TibiaBot {
         if required > 128 {
             return Err(format!(
                 "RSA block overflow: session_key({}) + char_name({}) need {} bytes, max 128",
-                sk.len(), cn.len(), required
-            ).into());
+                sk.len(),
+                cn.len(),
+                required
+            )
+            .into());
         }
         rsa_plain[pos..pos + 2].copy_from_slice(&(sk.len() as u16).to_le_bytes());
         pos += 2;
@@ -915,12 +1008,12 @@ impl TibiaBot {
         // First byte is opcode 0x0A (CLIENT_PENDING_GAME) - server skips it via skipBytes(2)
         let mut inner = OutputMessage::new();
         inner.add_u8(0x0A); // CLIENT_PENDING_GAME opcode
-        inner.add_u16(2);   // OS (Windows)
+        inner.add_u16(2); // OS (Windows)
         inner.add_u16(self.config.protocol_version);
         inner.add_u32(self.config.client_version);
         inner.add_string(&self.config.client_version_string);
         inner.add_string(""); // Asset hash
-        inner.add_u8(0);      // Preview state
+        inner.add_u8(0); // Preview state
         inner.add_bytes(&rsa_encrypted);
 
         let inner_bytes = inner.into_bytes();
@@ -949,7 +1042,8 @@ impl TibiaBot {
 
         let start = Instant::now();
         stream.write_all(&packet).await?;
-        self.metrics.add_drain_us(start.elapsed().as_micros() as u64);
+        self.metrics
+            .add_drain_us(start.elapsed().as_micros() as u64);
 
         Ok(())
     }
@@ -970,13 +1064,16 @@ impl TibiaBot {
 
         loop {
             let mut header = [0u8; 2];
-            reader.read_exact(&mut header).await
-                .map_err(|e| {
-                    let phase = if self.state.in_world.load(Ordering::Relaxed) { "in_world" }
-                        else if self.state.logged_in.load(Ordering::Relaxed) { "post_login" }
-                        else { "pre_login" };
-                    format!("{} read: {}", phase, e)
-                })?;
+            reader.read_exact(&mut header).await.map_err(|e| {
+                let phase = if self.state.in_world.load(Ordering::Relaxed) {
+                    "in_world"
+                } else if self.state.logged_in.load(Ordering::Relaxed) {
+                    "post_login"
+                } else {
+                    "pre_login"
+                };
+                format!("{} read: {}", phase, e)
+            })?;
             let block_count = u16::from_le_bytes(header) as usize;
 
             let body_size = 4 + block_count * 8;
@@ -991,8 +1088,7 @@ impl TibiaBot {
             // number is directly comparable to `bytes_in` on the main metric.
             // Cheap Relaxed atomics; no-op for non-spectators.
             if self.is_spectator {
-                self.metrics
-                    .add_spectator_packet((2 + body_size) as u64);
+                self.metrics.add_spectator_packet((2 + body_size) as u64);
             }
 
             let seq_or_checksum = u32::from_le_bytes([body[0], body[1], body[2], body[3]]);
@@ -1010,7 +1106,7 @@ impl TibiaBot {
             }
 
             let encrypted = &mut body[4..];
-            if encrypted.is_empty() || encrypted.len() % 8 != 0 {
+            if encrypted.is_empty() || !encrypted.len().is_multiple_of(8) {
                 continue;
             }
             xtea::decrypt(encrypted, xtea_key);
@@ -1018,7 +1114,9 @@ impl TibiaBot {
             let padding_size = encrypted[0] as usize;
             let inner_end = encrypted.len().saturating_sub(padding_size);
 
-            if inner_end <= 1 { continue; }
+            if inner_end <= 1 {
+                continue;
+            }
 
             let payload = &encrypted[1..inner_end];
 
@@ -1028,7 +1126,8 @@ impl TibiaBot {
                 payload_vec = match decompress(payload) {
                     Ok(d) => d,
                     Err(_) => {
-                        self.metrics.inc_error(crate::metrics::ErrorCategory::ZlibDecompress);
+                        self.metrics
+                            .inc_error(crate::metrics::ErrorCategory::ZlibDecompress);
                         continue;
                     }
                 };
@@ -1037,7 +1136,8 @@ impl TibiaBot {
                 payload
             };
 
-            self.process_payload(payload_ref, writer, xtea_key, client_seq).await;
+            self.process_payload(payload_ref, writer, xtea_key, client_seq)
+                .await;
         }
     }
 
@@ -1057,13 +1157,15 @@ impl TibiaBot {
         // from reaching 0x64. Floor changes are now handled by the structured 0xBE/0xBF.
         if !self.state.position_known.load(Ordering::Relaxed) && payload.len() > 6 {
             for i in 0..payload.len().saturating_sub(6) {
-                if payload[i] != 0x64 { continue; }
+                if payload[i] != 0x64 {
+                    continue;
+                }
                 let x = u16::from_le_bytes([payload[i + 1], payload[i + 2]]);
                 let y = u16::from_le_bytes([payload[i + 3], payload[i + 4]]);
                 let z = payload[i + 5];
 
                 // Strict validation: reasonable position AND z >= 1 (z=0 is world top, no spawns)
-                if x > 100 && y > 100 && z >= 1 && z <= 15 {
+                if x > 100 && y > 100 && (1..=15).contains(&z) {
                     self.state.position_known.store(true, Ordering::Relaxed);
                     self.state.set_position(x, y, z);
                     self.state.spawn_x.store(x, Ordering::Relaxed);
@@ -1085,7 +1187,12 @@ impl TibiaBot {
                         let center = Position { x, y, z };
                         let mut map_msg = InputMessage::new(payload[i + 6..].to_vec());
                         if let Ok(mut local_map) = self.state.local_map.lock() {
-                            let parsed = map::parse_map_description(&mut map_msg, &mut local_map, center, db);
+                            let parsed = map::parse_map_description(
+                                &mut map_msg,
+                                &mut local_map,
+                                center,
+                                db,
+                            );
                             self.metrics.add_tiles_parsed(parsed as u64);
                             // Mirror stable tile facts into the shared atlas.
                             self.merge_local_map_to_atlas(&local_map);
@@ -1096,18 +1203,27 @@ impl TibiaBot {
                                 for gx in 0..map::MAP_WIDTH {
                                     for gy in 0..map::MAP_HEIGHT {
                                         let tile = &local_map.tiles[gx][gy];
-                                        if tile.has_creature && tile.creature_id != 0
+                                        if tile.has_creature
+                                            && tile.creature_id != 0
                                             && map::is_monster_id(tile.creature_id)
                                         {
                                             monster_count += 1;
-                                            cmap.insert(tile.creature_id, local_map.grid_to_world(gx, gy));
+                                            cmap.insert(
+                                                tile.creature_id,
+                                                local_map.grid_to_world(gx, gy),
+                                            );
                                             self.metrics.inc_creatures_detected();
                                         }
                                     }
                                 }
-                                self.state.creatures_tracked.store(cmap.len() as u32, Ordering::Relaxed);
+                                self.state
+                                    .creatures_tracked
+                                    .store(cmap.len() as u32, Ordering::Relaxed);
                                 if self.bot_index == 1 {
-                                    eprintln!("[BOT1] heuristic 0x64 z={} tiles={} monsters={}", z, parsed, monster_count);
+                                    eprintln!(
+                                        "[BOT1] heuristic 0x64 z={} tiles={} monsters={}",
+                                        z, parsed, monster_count
+                                    );
                                 }
                             }
                         }
@@ -1134,7 +1250,9 @@ impl TibiaBot {
 
         // Fallback: if THIS bot received several packets but never saw 0x17,
         // mark as in_world anyway (server accepted the login).
-        if !self.state.in_world.load(Ordering::Relaxed) && !self.state.logged_in.load(Ordering::Relaxed) {
+        if !self.state.in_world.load(Ordering::Relaxed)
+            && !self.state.logged_in.load(Ordering::Relaxed)
+        {
             // Count packets for THIS bot only (not global) — if we got more than 5, we're in.
             let local_pkts = self.state.local_packets_in.load(Ordering::Relaxed);
             if local_pkts > 5 {
@@ -1151,7 +1269,9 @@ impl TibiaBot {
                     m.add_u8(self.config.fight_mode);
                     m.add_u8(if self.config.enable_chase { 1 } else { 0 });
                     m.add_u8(if self.config.safe_fight { 1 } else { 0 });
-                    let _ = self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes()).await;
+                    let _ = self
+                        .send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                        .await;
                 }
             }
         }
@@ -1205,7 +1325,8 @@ impl TibiaBot {
                             .pending_already_logged_in
                             .store(true, Ordering::Relaxed);
                     }
-                    self.metrics.record_login_failure(&format!("Game: {}", error_text));
+                    self.metrics
+                        .record_login_failure(&format!("Game: {}", error_text));
                     continue;
                 }
 
@@ -1218,7 +1339,9 @@ impl TibiaBot {
                 // Doubles use custom encoding: 1 byte precision + 4 byte scaled u32 = 5 bytes each
                 0x17 => {
                     // Need: 4+2+15+2 = 23 bytes minimum before string
-                    if msg.remaining() < 23 { break; }
+                    if msg.remaining() < 23 {
+                        break;
+                    }
                     let player_id = msg.get_u32();
                     let _beat_duration = msg.get_u16();
                     // Parse speed formula coefficients (3x custom double: u8 precision + u32 scaled)
@@ -1231,12 +1354,12 @@ impl TibiaBot {
                     // Try both protocol variants: oldProtocol has bugReport byte here
                     // We peek ahead to determine: if remaining data parses correctly
                     // with 3 bytes (pvp+expert+bugReport), use old; else use 2 bytes (pvp+expert)
-                    msg.skip(2);  // u8 canChangePvpFrame + u8 expertModeEnabled
+                    msg.skip(2); // u8 canChangePvpFrame + u8 expertModeEnabled
                     let _store_url = msg.get_string(); // variable-length string
                     if msg.remaining() >= 3 {
-                        msg.skip(3);  // u16 coinPacketSize + u8 exivaButtonEnabled
+                        msg.skip(3); // u16 coinPacketSize + u8 exivaButtonEnabled
                     } else if msg.remaining() >= 2 {
-                        msg.skip(2);  // u16 coinPacketSize only
+                        msg.skip(2); // u16 coinPacketSize only
                     }
 
                     self.state.player_id.store(player_id, Ordering::Relaxed);
@@ -1253,7 +1376,9 @@ impl TibiaBot {
                         m.add_u8(self.config.fight_mode);
                         m.add_u8(if self.config.enable_chase { 1 } else { 0 });
                         m.add_u8(if self.config.safe_fight { 1 } else { 0 });
-                        let _ = self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes()).await;
+                        let _ = self
+                            .send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                            .await;
                     }
 
                     continue; // Fully parsed — structured parser continues to 0x64
@@ -1269,7 +1394,9 @@ impl TibiaBot {
                             self.metrics.record_srt(rtt_us);
                         }
                     }
-                    let _ = self.send_game_packet(writer, xtea_key, client_seq, &[0x1D]).await;
+                    let _ = self
+                        .send_game_packet(writer, xtea_key, client_seq, &[0x1D])
+                        .await;
                     self.metrics.inc_pingbacks();
                     continue;
                 }
@@ -1321,20 +1448,30 @@ impl TibiaBot {
                 // TEXT_MESSAGE (0xB4): u8 messageType + type-specific data + string
                 // Some message types prepend position/damage/channel data before the text.
                 0xB4 => {
-                    if msg.remaining() < 1 { break; }
+                    if msg.remaining() < 1 {
+                        break;
+                    }
                     let msg_type = msg.get_u8();
                     match msg_type {
                         // DAMAGE_DEALT(23), DAMAGE_RECEIVED(24), DAMAGE_OTHERS(27):
                         // position(5) + u32 primary + u8 color + u32 secondary + u8 color
-                        23 | 24 | 27 => { msg.skip(5 + 4 + 1 + 4 + 1); }
+                        23 | 24 | 27 => {
+                            msg.skip(5 + 4 + 1 + 4 + 1);
+                        }
                         // HEALED(25), HEALED_OTHERS(28):
                         // position(5) + u32 primary + u8 color
-                        25 | 28 => { msg.skip(5 + 4 + 1); }
+                        25 | 28 => {
+                            msg.skip(5 + 4 + 1);
+                        }
                         // EXPERIENCE(26), EXPERIENCE_OTHERS(29):
                         // position(5) + u64 primary + u8 color (new protocol)
-                        26 | 29 => { msg.skip(5 + 8 + 1); }
+                        26 | 29 => {
+                            msg.skip(5 + 8 + 1);
+                        }
                         // GUILD(33), PARTY_MANAGEMENT(34), PARTY(35): u16 channelId
-                        33 | 34 | 35 => { msg.skip(2); }
+                        33..=35 => {
+                            msg.skip(2);
+                        }
                         _ => {}
                     }
                     let text = msg.get_string();
@@ -1362,8 +1499,10 @@ impl TibiaBot {
                     let z = msg.get_u8();
                     // Reject invalid z (protocol desync or teleport to void)
                     if z > 15 {
-                        eprintln!("[BOT{:03}] REJECT 0x64 invalid z={} at ({},{})",
-                            self.bot_index, z, x, y);
+                        eprintln!(
+                            "[BOT{:03}] REJECT 0x64 invalid z={} at ({},{})",
+                            self.bot_index, z, x, y
+                        );
                         break;
                     }
                     let was_known = self.state.position_known.swap(true, Ordering::Relaxed);
@@ -1386,12 +1525,15 @@ impl TibiaBot {
                     // we cannot know per-item byte counts, so we must stop parsing here.
                     let Some(ref db) = self.item_db else {
                         self.state.move_confirmed.notify_one();
-                        if was_known { self.metrics.inc_teleports(); }
+                        if was_known {
+                            self.metrics.inc_teleports();
+                        }
                         break;
                     };
                     let center = Position { x, y, z };
                     if let Ok(mut local_map) = self.state.local_map.lock() {
-                        let parsed = map::parse_map_description(&mut msg, &mut local_map, center, db);
+                        let parsed =
+                            map::parse_map_description(&mut msg, &mut local_map, center, db);
                         self.metrics.add_tiles_parsed(parsed as u64);
                         // Mirror stable tile facts into the shared atlas.
                         self.merge_local_map_to_atlas(&local_map);
@@ -1415,9 +1557,14 @@ impl TibiaBot {
                                     }
                                 }
                             }
-                            self.state.creatures_tracked.store(cmap.len() as u32, Ordering::Relaxed);
+                            self.state
+                                .creatures_tracked
+                                .store(cmap.len() as u32, Ordering::Relaxed);
                             if self.bot_index == 1 {
-                                eprintln!("[BOT1] 0x64 z={} tiles={} creatures={} monsters={}", z, parsed, creature_count, monster_count);
+                                eprintln!(
+                                    "[BOT1] 0x64 z={} tiles={} creatures={} monsters={}",
+                                    z, parsed, creature_count, monster_count
+                                );
                             }
                         }
                     }
@@ -1431,20 +1578,33 @@ impl TibiaBot {
 
                 // MAP_MOVE (0x65-0x68): position update + parse new edge tiles
                 // IMPORTANT: notify AFTER scroll parse so explorer sees updated map
-                0x65 | 0x66 | 0x67 | 0x68 => {
+                0x65..=0x68 => {
                     match op {
-                        0x65 => self.state.update_position(|x, y, z| (x, y.wrapping_sub(1), z)),
-                        0x66 => self.state.update_position(|x, y, z| (x.wrapping_add(1), y, z)),
-                        0x67 => self.state.update_position(|x, y, z| (x, y.wrapping_add(1), z)),
-                        0x68 => self.state.update_position(|x, y, z| (x.wrapping_sub(1), y, z)),
+                        0x65 => self
+                            .state
+                            .update_position(|x, y, z| (x, y.wrapping_sub(1), z)),
+                        0x66 => self
+                            .state
+                            .update_position(|x, y, z| (x.wrapping_add(1), y, z)),
+                        0x67 => self
+                            .state
+                            .update_position(|x, y, z| (x, y.wrapping_add(1), z)),
+                        0x68 => self
+                            .state
+                            .update_position(|x, y, z| (x.wrapping_sub(1), y, z)),
                         _ => unreachable!(),
                     }
                     // Parse new edge tiles BEFORE notifying explorer
                     if let Some(ref db) = self.item_db {
                         let (px, py, pz) = self.state.get_position();
-                        let new_center = map::Position { x: px, y: py, z: pz };
+                        let new_center = map::Position {
+                            x: px,
+                            y: py,
+                            z: pz,
+                        };
                         if let Ok(mut local_map) = self.state.local_map.lock() {
-                            let parsed = map::parse_map_scroll(&mut msg, &mut local_map, new_center, op, db);
+                            let parsed =
+                                map::parse_map_scroll(&mut msg, &mut local_map, new_center, op, db);
                             self.metrics.add_tiles_parsed(parsed as u64);
                             // Mirror stable tile facts into the shared atlas.
                             // Scrolls shift the grid, so all 18x14 slots
@@ -1461,7 +1621,9 @@ impl TibiaBot {
                 // Parse to update creature position tracking and LocalMap for chase-to-melee.
                 // Format: src(position 5+1 bytes OR 0xFFFF+creatureId 6 bytes) + dst position(5 bytes)
                 0x6D => {
-                    if msg.remaining() < 11 { break; }
+                    if msg.remaining() < 11 {
+                        break;
+                    }
                     let src_x = msg.get_u16();
                     let (src_y, _src_z, creature_id_hint) = if src_x != 0xFFFF {
                         let sy = msg.get_u16();
@@ -1534,20 +1696,28 @@ impl TibiaBot {
                                         break;
                                     }
                                 }
-                                if ctype != 255 { break; }
+                                if ctype != 255 {
+                                    break;
+                                }
                             }
                         }
                         matches!(ctype, 1 | 3 | 4) || (ctype == 255 && map::is_monster_id(cid))
                     };
                     if cid != 0 && is_attackable_creature && dst_z == bot_z && in_viewport {
-                        let dst = Position { x: dst_x, y: dst_y, z: dst_z };
+                        let dst = Position {
+                            x: dst_x,
+                            y: dst_y,
+                            z: dst_z,
+                        };
                         if let Ok(mut cmap) = self.state.creature_positions.lock() {
                             cmap.insert(cid, dst);
                             while cmap.len() > 48 {
                                 let first = *cmap.keys().next().unwrap();
                                 cmap.remove(&first);
                             }
-                            self.state.creatures_tracked.store(cmap.len() as u32, Ordering::Relaxed);
+                            self.state
+                                .creatures_tracked
+                                .store(cmap.len() as u32, Ordering::Relaxed);
                         }
                     }
                     continue;
@@ -1567,11 +1737,13 @@ impl TibiaBot {
                 // CREATURE_TYPE (0x95): server updates creature type
                 // Format: u32 creatureId + u8 type + optional u32 masterId
                 0x95 => {
-                    if msg.remaining() < 5 { break; }
+                    if msg.remaining() < 5 {
+                        break;
+                    }
                     let cid = msg.get_u32();
                     let ctype = msg.get_u8();
-                    if ctype == 3 || ctype == 4 {
-                        if msg.remaining() >= 4 { msg.skip(4); }
+                    if (ctype == 3 || ctype == 4) && msg.remaining() >= 4 {
+                        msg.skip(4);
                     }
                     // Update LocalMap tile with the new creature type
                     {
@@ -1606,9 +1778,14 @@ impl TibiaBot {
 
                     // Parse floor tile data that follows 0xBE (same format as 0x64)
                     if let Some(ref db) = self.item_db {
-                        let center = Position { x: cur_x, y: cur_y, z: new_z };
+                        let center = Position {
+                            x: cur_x,
+                            y: cur_y,
+                            z: new_z,
+                        };
                         if let Ok(mut local_map) = self.state.local_map.lock() {
-                            let parsed = map::parse_map_description(&mut msg, &mut local_map, center, db);
+                            let parsed =
+                                map::parse_map_description(&mut msg, &mut local_map, center, db);
                             self.metrics.add_tiles_parsed(parsed as u64);
                             self.merge_local_map_to_atlas(&local_map);
                         }
@@ -1635,9 +1812,14 @@ impl TibiaBot {
 
                     // Parse floor tile data that follows 0xBF (same format as 0x64)
                     if let Some(ref db) = self.item_db {
-                        let center = Position { x: cur_x, y: cur_y, z: new_z };
+                        let center = Position {
+                            x: cur_x,
+                            y: cur_y,
+                            z: new_z,
+                        };
                         if let Ok(mut local_map) = self.state.local_map.lock() {
-                            let parsed = map::parse_map_description(&mut msg, &mut local_map, center, db);
+                            let parsed =
+                                map::parse_map_description(&mut msg, &mut local_map, center, db);
                             self.metrics.add_tiles_parsed(parsed as u64);
                             self.merge_local_map_to_atlas(&local_map);
                         }
@@ -1651,7 +1833,9 @@ impl TibiaBot {
                 // TILE_ADD_THING (0x6A): extract creature info for chase targeting
                 // Format: position(5) + stackPos(1) + thing(u16 thingId + data)
                 0x6A => {
-                    if msg.remaining() < 8 { break; }
+                    if msg.remaining() < 8 {
+                        break;
+                    }
                     let tile_x = msg.get_u16();
                     let tile_y = msg.get_u16();
                     let tile_z = msg.get_u8();
@@ -1663,25 +1847,37 @@ impl TibiaBot {
                     let ok = match thing_id {
                         0x61 => {
                             // Unknown creature: u32 removeId + u32 creatureId + u8 type + rest
-                            if msg.remaining() < 9 { false } else {
+                            if msg.remaining() < 9 {
+                                false
+                            } else {
                                 let _remove = msg.get_u32();
                                 creature_id = msg.get_u32();
                                 creature_type = msg.get_u8();
                                 if let Some(ref db) = self.item_db {
-                                    protocol::skip_unknown_creature_after_type(&mut msg, db, creature_type)
-                                } else { false }
+                                    protocol::skip_unknown_creature_after_type(
+                                        &mut msg,
+                                        db,
+                                        creature_type,
+                                    )
+                                } else {
+                                    false
+                                }
                             }
                         }
                         0x62 => {
                             // Known/outdated creature: u32 creatureId + rest
-                            if msg.remaining() < 4 { false } else {
+                            if msg.remaining() < 4 {
+                                false
+                            } else {
                                 creature_id = msg.get_u32();
                                 protocol::skip_outdated_creature_after_id(&mut msg)
                             }
                         }
                         0x63 => {
                             // Creature turn in tile: u32 creatureId + u8 dir + u8 walkthrough
-                            if msg.remaining() < 6 { false } else {
+                            if msg.remaining() < 6 {
+                                false
+                            } else {
                                 creature_id = msg.get_u32();
                                 msg.skip(2);
                                 true
@@ -1690,10 +1886,14 @@ impl TibiaBot {
                         item_id => {
                             if let Some(ref db) = self.item_db {
                                 protocol::skip_item_attributes(&mut msg, db, item_id)
-                            } else { false }
+                            } else {
+                                false
+                            }
                         }
                     };
-                    if !ok { break; }
+                    if !ok {
+                        break;
+                    }
 
                     // Update LocalMap and creature_positions for same-floor creatures
                     let (_, _, bot_z) = self.state.get_position();
@@ -1714,15 +1914,27 @@ impl TibiaBot {
                             || (creature_type == 255 && map::is_monster_id(creature_id));
                         if creature_id != player_id && is_attackable {
                             if self.bot_index == 1 {
-                                eprintln!("[BOT1] 0x6A monster 0x{:08X} at ({},{},{})", creature_id, tile_x, tile_y, tile_z);
+                                eprintln!(
+                                    "[BOT1] 0x6A monster 0x{:08X} at ({},{},{})",
+                                    creature_id, tile_x, tile_y, tile_z
+                                );
                             }
                             if let Ok(mut cmap) = self.state.creature_positions.lock() {
-                                cmap.insert(creature_id, Position { x: tile_x, y: tile_y, z: tile_z });
+                                cmap.insert(
+                                    creature_id,
+                                    Position {
+                                        x: tile_x,
+                                        y: tile_y,
+                                        z: tile_z,
+                                    },
+                                );
                                 while cmap.len() > 48 {
                                     let first = *cmap.keys().next().unwrap();
                                     cmap.remove(&first);
                                 }
-                                self.state.creatures_tracked.store(cmap.len() as u32, Ordering::Relaxed);
+                                self.state
+                                    .creatures_tracked
+                                    .store(cmap.len() as u32, Ordering::Relaxed);
                             }
                             self.metrics.inc_creatures_detected();
                         }
@@ -1757,23 +1969,35 @@ impl TibiaBot {
             let player_id = self.state.player_id.load(Ordering::Relaxed);
 
             for i in 0..remaining.len().saturating_sub(12) {
-                if remaining[i] != 0x6D { continue; }
+                if remaining[i] != 0x6D {
+                    continue;
+                }
                 // Try to parse: [u16 src_x][u16 src_y][u8 src_z][u8 stack][u16 dst_x][u16 dst_y][u8 dst_z]
-                let src_x = u16::from_le_bytes([remaining[i+1], remaining[i+2]]);
-                if src_x == 0xFFFF { continue; } // Skip variant with creatureId (needs different parse)
-                let src_y = u16::from_le_bytes([remaining[i+3], remaining[i+4]]);
-                let src_z = remaining[i+5];
+                let src_x = u16::from_le_bytes([remaining[i + 1], remaining[i + 2]]);
+                if src_x == 0xFFFF {
+                    continue;
+                } // Skip variant with creatureId (needs different parse)
+                let src_y = u16::from_le_bytes([remaining[i + 3], remaining[i + 4]]);
+                let src_z = remaining[i + 5];
                 // Validate: reasonable coordinates
-                if src_x < 100 || src_y < 100 || src_z > 15 { continue; }
-                if i + 11 >= remaining.len() { break; }
-                let dst_x = u16::from_le_bytes([remaining[i+7], remaining[i+8]]);
-                let dst_y = u16::from_le_bytes([remaining[i+9], remaining[i+10]]);
-                let dst_z = remaining[i+11];
-                if dst_x < 100 || dst_y < 100 || dst_z > 15 { continue; }
+                if src_x < 100 || src_y < 100 || src_z > 15 {
+                    continue;
+                }
+                if i + 11 >= remaining.len() {
+                    break;
+                }
+                let dst_x = u16::from_le_bytes([remaining[i + 7], remaining[i + 8]]);
+                let dst_y = u16::from_le_bytes([remaining[i + 9], remaining[i + 10]]);
+                let dst_z = remaining[i + 11];
+                if dst_x < 100 || dst_y < 100 || dst_z > 15 {
+                    continue;
+                }
                 // Distance check: src and dst should be 1 tile apart (creature walked 1 step)
                 let dx = (dst_x as i32 - src_x as i32).abs();
                 let dy = (dst_y as i32 - src_y as i32).abs();
-                if dx > 1 || dy > 1 { continue; }
+                if dx > 1 || dy > 1 {
+                    continue;
+                }
 
                 self.metrics.inc_creature_moves();
 
@@ -1818,8 +2042,17 @@ impl TibiaBot {
                         let dy_bot = (dst_y as i32 - bot_y as i32).abs();
                         if dx_bot <= 15 && dy_bot <= 15 {
                             if let Ok(mut cmap) = self.state.creature_positions.lock() {
-                                cmap.insert(cid, Position { x: dst_x, y: dst_y, z: dst_z });
-                                self.state.creatures_tracked.store(cmap.len() as u32, Ordering::Relaxed);
+                                cmap.insert(
+                                    cid,
+                                    Position {
+                                        x: dst_x,
+                                        y: dst_y,
+                                        z: dst_z,
+                                    },
+                                );
+                                self.state
+                                    .creatures_tracked
+                                    .store(cmap.len() as u32, Ordering::Relaxed);
                             }
                         }
                     }
@@ -1847,7 +2080,12 @@ impl TibiaBot {
     // =========================================================================
 
     /// Wait for grace period (5s after entering world) + stagger based on bot index.
-    async fn wait_grace_and_stagger(&self, base_delay_ms: u64, rng: &mut StdRng, cancel: &CancellationToken) {
+    async fn wait_grace_and_stagger(
+        &self,
+        base_delay_ms: u64,
+        rng: &mut StdRng,
+        cancel: &CancellationToken,
+    ) {
         // Stagger: bot_index * 200ms + random jitter
         let stagger = self.bot_index as u64 * 200 + rng.gen_range(0..500);
         let delay = base_delay_ms + stagger;
@@ -1857,7 +2095,9 @@ impl TibiaBot {
         }
         // Grace period: wait until 5s after in_world was set
         loop {
-            if cancel.is_cancelled() { return; }
+            if cancel.is_cancelled() {
+                return;
+            }
             if !self.state.in_world.load(Ordering::Relaxed) {
                 sleep(Duration::from_millis(200)).await;
                 continue;
@@ -1877,8 +2117,11 @@ impl TibiaBot {
     /// Unified game loop: heal → combat → explore, single tick every 100ms.
     /// Replaces separate walk_loop + attack_loop + heal_loop + chat_loop.
     async fn game_loop(
-        &self, xtea_key: &[u32; 4], writer: &Writer,
-        client_seq: &Arc<AtomicU32>, cancel: &CancellationToken,
+        &self,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
+        client_seq: &Arc<AtomicU32>,
+        cancel: &CancellationToken,
     ) -> Result<(), BoxError> {
         let mut rng = StdRng::from_entropy();
         self.wait_grace_and_stagger(100, &mut rng, cancel).await;
@@ -1893,14 +2136,19 @@ impl TibiaBot {
                 .await;
         }
 
-        let use_explore = self.config.enable_walk && self.config.enable_explore && self.item_db.is_some();
+        let use_explore =
+            self.config.enable_walk && self.config.enable_explore && self.item_db.is_some();
         let mut explorer = Explorer::new(self.bot_index);
         // Set hunt position from persisted hunt zone (set on first combat)
         let hz = self.state.hunt_z.load(Ordering::Relaxed);
         if hz != 255 {
             let hx = self.state.hunt_x.load(Ordering::Relaxed);
             let hy = self.state.hunt_y.load(Ordering::Relaxed);
-            explorer.set_hunt_position(Position { x: hx, y: hy, z: hz });
+            explorer.set_hunt_position(Position {
+                x: hx,
+                y: hy,
+                z: hz,
+            });
         }
         let mut last_pos = Position { x: 0, y: 0, z: 0 };
         // Creatures that the bot tried to reach but A* found no path.
@@ -1976,25 +2224,44 @@ impl TibiaBot {
                     return Ok(());
                 }
             }
-            if !self.state.in_world.load(Ordering::Relaxed) { continue; }
+            if !self.state.in_world.load(Ordering::Relaxed) {
+                continue;
+            }
 
             let (cur_x, cur_y, cur_z) = self.state.get_position();
-            let pos = Position { x: cur_x, y: cur_y, z: cur_z };
+            let pos = Position {
+                x: cur_x,
+                y: cur_y,
+                z: cur_z,
+            };
             let player_id = self.state.player_id.load(Ordering::Relaxed);
             let hp = self.state.health.load(Ordering::Relaxed);
             let max_hp = self.state.max_health.load(Ordering::Relaxed);
             let mana = self.state.mana.load(Ordering::Relaxed);
             let max_mana = self.state.max_mana.load(Ordering::Relaxed);
-            let hp_pct = if max_hp > 0 { (hp as u64 * 100 / max_hp as u64) as u8 } else { 100 };
-            let mana_pct = if max_mana > 0 { (mana as u64 * 100 / max_mana as u64) as u8 } else { 0 };
+            let hp_pct = if max_hp > 0 {
+                (hp as u64 * 100 / max_hp as u64) as u8
+            } else {
+                100
+            };
+            let mana_pct = if max_mana > 0 {
+                (mana as u64 * 100 / max_mana as u64) as u8
+            } else {
+                0
+            };
 
             // Per-bot POS log every 30s (for stuck/repeat-tile analysis after the test)
             if last_pos_log.elapsed() >= Duration::from_secs(30) {
-                let uniq = self.state.exploration.lock()
+                let uniq = self
+                    .state
+                    .exploration
+                    .lock()
                     .map(|e| e.unique_count())
                     .unwrap_or(0);
-                eprintln!("[BOT{:03}] POS ({},{},z{}) hp={}/{} mana={}/{} uniq={}",
-                    self.bot_index, cur_x, cur_y, cur_z, hp, max_hp, mana, max_mana, uniq);
+                eprintln!(
+                    "[BOT{:03}] POS ({},{},z{}) hp={}/{} mana={}/{} uniq={}",
+                    self.bot_index, cur_x, cur_y, cur_z, hp, max_hp, mana, max_mana, uniq
+                );
                 last_pos_log = Instant::now();
             }
 
@@ -2003,10 +2270,12 @@ impl TibiaBot {
             // Some servers send bots to invalid positions (e.g. (2,3600)) when
             // the character has no valid spawn point. Detect and force reconnect.
             // =================================================================
-            let is_void_pos = cur_x < 100 || cur_y < 100 || cur_y > 60000 || cur_x > 60000;
+            let is_void_pos = cur_x < 100 || !(100..=60000).contains(&cur_y) || cur_x > 60000;
             if is_void_pos {
-                eprintln!("[BOT{:03}] VOID_POS ({},{},z{}) — forcing reconnect",
-                    self.bot_index, cur_x, cur_y, cur_z);
+                eprintln!(
+                    "[BOT{:03}] VOID_POS ({},{},z{}) — forcing reconnect",
+                    self.bot_index, cur_x, cur_y, cur_z
+                );
                 self.metrics.inc_error(ErrorCategory::SessionVoidPos);
                 return Err("void position detected".into());
             }
@@ -2018,8 +2287,14 @@ impl TibiaBot {
                 Some((since, pinned_pos)) => {
                     if pinned_pos == pos {
                         if since.elapsed() >= Duration::from_secs(120) {
-                            eprintln!("[BOT{:03}] STUCK_RECONNECT at ({},{},z{}) for {}s",
-                                self.bot_index, cur_x, cur_y, cur_z, since.elapsed().as_secs());
+                            eprintln!(
+                                "[BOT{:03}] STUCK_RECONNECT at ({},{},z{}) for {}s",
+                                self.bot_index,
+                                cur_x,
+                                cur_y,
+                                cur_z,
+                                since.elapsed().as_secs()
+                            );
                             self.metrics.inc_error(ErrorCategory::SessionStuck);
                             return Err("stuck >2min at same position".into());
                         }
@@ -2038,13 +2313,18 @@ impl TibiaBot {
             // (Bot moves between a few tiles in circles without exploring new ones)
             // =================================================================
             if last_uniq_check.elapsed() >= Duration::from_secs(180) {
-                let current_uniq = self.state.exploration.lock()
+                let current_uniq = self
+                    .state
+                    .exploration
+                    .lock()
                     .map(|e| e.unique_count())
                     .unwrap_or(0);
                 if current_uniq <= last_uniq_count + 2 && current_uniq > 0 {
                     // Less than 3 new tiles in 3 minutes = bot is going in circles
-                    eprintln!("[BOT{:03}] NO_PROGRESS_RECONNECT at ({},{},z{}) uniq={} (was {})",
-                        self.bot_index, cur_x, cur_y, cur_z, current_uniq, last_uniq_count);
+                    eprintln!(
+                        "[BOT{:03}] NO_PROGRESS_RECONNECT at ({},{},z{}) uniq={} (was {})",
+                        self.bot_index, cur_x, cur_y, cur_z, current_uniq, last_uniq_count
+                    );
                     self.metrics.inc_error(ErrorCategory::SessionNoProgress);
                     return Err("no exploration progress >3min".into());
                 }
@@ -2060,7 +2340,8 @@ impl TibiaBot {
                 m.add_u8(self.config.fight_mode);
                 m.add_u8(if self.config.enable_chase { 1 } else { 0 });
                 m.add_u8(if self.config.safe_fight { 1 } else { 0 });
-                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes()).await?;
+                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                    .await?;
             }
 
             // =================================================================
@@ -2068,23 +2349,40 @@ impl TibiaBot {
             // =================================================================
             if hp_pct < self.config.heal_threshold && max_hp > 0 && hp > 0 {
                 let has_mana = mana >= self.config.heal_spell_mana_cost;
-                let potion_ok = last_potion.elapsed() >= Duration::from_millis(self.config.potion_cooldown_ms);
+                let potion_ok =
+                    last_potion.elapsed() >= Duration::from_millis(self.config.potion_cooldown_ms);
 
-                if self.config.enable_heal && has_mana && last_heal.elapsed() >= Duration::from_millis(800) {
-                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq).await?;
+                if self.config.enable_heal
+                    && has_mana
+                    && last_heal.elapsed() >= Duration::from_millis(800)
+                {
+                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq)
+                        .await?;
                     self.metrics.inc_heals();
                     last_heal = Instant::now();
                     continue;
                 }
                 if self.config.enable_potions && potion_ok {
                     if self.config.health_potion_id > 0 {
-                        self.use_potion_on_self(self.config.health_potion_id, xtea_key, writer, client_seq).await?;
+                        self.use_potion_on_self(
+                            self.config.health_potion_id,
+                            xtea_key,
+                            writer,
+                            client_seq,
+                        )
+                        .await?;
                         self.metrics.inc_potions_used();
                         last_potion = Instant::now();
                         continue;
                     }
                     if self.config.mana_potion_id > 0 && !has_mana {
-                        self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq).await?;
+                        self.use_potion_on_self(
+                            self.config.mana_potion_id,
+                            xtea_key,
+                            writer,
+                            client_seq,
+                        )
+                        .await?;
                         self.metrics.inc_potions_used();
                         last_potion = Instant::now();
                         continue;
@@ -2092,7 +2390,8 @@ impl TibiaBot {
                 }
                 // Last resort: try heal anyway
                 if self.config.enable_heal && last_heal.elapsed() >= Duration::from_millis(800) {
-                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq).await?;
+                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq)
+                        .await?;
                     self.metrics.inc_heals();
                     last_heal = Instant::now();
                 }
@@ -2104,16 +2403,32 @@ impl TibiaBot {
             // Health potion at potion_hp_threshold (50%), mana potion at mana_threshold (40%)
             // =================================================================
             if self.config.enable_potions && hp > 0 && max_hp > 0 {
-                let potion_ok = last_potion.elapsed() >= Duration::from_millis(self.config.potion_cooldown_ms);
+                let potion_ok =
+                    last_potion.elapsed() >= Duration::from_millis(self.config.potion_cooldown_ms);
                 if potion_ok {
-                    if self.config.health_potion_id > 0 && hp_pct < self.config.potion_hp_threshold {
-                        self.use_potion_on_self(self.config.health_potion_id, xtea_key, writer, client_seq).await?;
+                    if self.config.health_potion_id > 0 && hp_pct < self.config.potion_hp_threshold
+                    {
+                        self.use_potion_on_self(
+                            self.config.health_potion_id,
+                            xtea_key,
+                            writer,
+                            client_seq,
+                        )
+                        .await?;
                         self.metrics.inc_potions_used();
                         last_potion = Instant::now();
                         continue;
                     }
-                    if self.config.mana_potion_id > 0 && mana_pct < self.config.potion_mana_threshold {
-                        self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq).await?;
+                    if self.config.mana_potion_id > 0
+                        && mana_pct < self.config.potion_mana_threshold
+                    {
+                        self.use_potion_on_self(
+                            self.config.mana_potion_id,
+                            xtea_key,
+                            writer,
+                            client_seq,
+                        )
+                        .await?;
                         self.metrics.inc_potions_used();
                         last_potion = Instant::now();
                         continue;
@@ -2156,15 +2471,19 @@ impl TibiaBot {
                             .filter(|(cid, _)| !unreachable_creatures.contains_key(cid));
 
                         if let Some((cid, cpos)) = target {
-                            let dist = (cpos.x as i32 - cur_x as i32).abs()
+                            let dist = (cpos.x as i32 - cur_x as i32)
+                                .abs()
                                 .max((cpos.y as i32 - cur_y as i32).abs());
                             // Check players nearby (for spell decision)
-                            let players_nearby = (0..map::MAP_WIDTH).any(|gx| (0..map::MAP_HEIGHT).any(|gy| {
-                                let t = &map_lock.tiles[gx][gy];
-                                t.has_creature && t.creature_id != 0
-                                    && t.creature_id != player_id
-                                    && t.creature_type == 0
-                            }));
+                            let players_nearby = (0..map::MAP_WIDTH).any(|gx| {
+                                (0..map::MAP_HEIGHT).any(|gy| {
+                                    let t = &map_lock.tiles[gx][gy];
+                                    t.has_creature
+                                        && t.creature_id != 0
+                                        && t.creature_id != player_id
+                                        && t.creature_type == 0
+                                })
+                            });
                             // If not adjacent, compute chase step inline
                             let first_step = if dist > 1 {
                                 map::find_adjacent_walkable(&map_lock, cpos, bot_pos)
@@ -2188,10 +2507,18 @@ impl TibiaBot {
                     } else if let Ok(cmap) = self.state.creature_positions.lock() {
                         let mut best: Option<(u32, Position, i32)> = None;
                         for (&cid, &p) in cmap.iter() {
-                            if cid == player_id || p.z != cur_z { continue; }
-                            if unreachable_creatures.contains_key(&cid) { continue; }
-                            let d = (p.x as i32 - cur_x as i32).abs().max((p.y as i32 - cur_y as i32).abs());
-                            if best.is_none() || d < best.unwrap().2 { best = Some((cid, p, d)); }
+                            if cid == player_id || p.z != cur_z {
+                                continue;
+                            }
+                            if unreachable_creatures.contains_key(&cid) {
+                                continue;
+                            }
+                            let d = (p.x as i32 - cur_x as i32)
+                                .abs()
+                                .max((p.y as i32 - cur_y as i32).abs());
+                            if best.is_none() || d < best.unwrap().2 {
+                                best = Some((cid, p, d));
+                            }
                         }
                         if let Some((cid, p, _)) = best {
                             self.metrics.inc_creature_map_hits();
@@ -2205,14 +2532,17 @@ impl TibiaBot {
 
                 if target_id != 0 {
                     // ALWAYS lock target and send follow-attack (0xA1) — server handles tracking
-                    self.state.current_attack_target.store(target_id, Ordering::Relaxed);
+                    self.state
+                        .current_attack_target
+                        .store(target_id, Ordering::Relaxed);
                     last_attack = Instant::now();
                     combat_handled = true;
 
                     let mut m = OutputMessage::new();
                     m.add_u8(0xA1);
                     m.add_u32(target_id);
-                    self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes()).await?;
+                    self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                        .await?;
                     self.metrics.inc_attacks();
                     self.metrics.inc_monsters_targeted();
 
@@ -2222,12 +2552,17 @@ impl TibiaBot {
                     // first-char index also covers the runes lookup).
                     if self.config.enable_rune_use
                         && self.config.rune_id > 0
-                        && last_rune.elapsed() >= Duration::from_millis(self.config.rune_interval_ms)
+                        && last_rune.elapsed()
+                            >= Duration::from_millis(self.config.rune_interval_ms)
                     {
                         self.use_rune_on_creature(
-                            self.config.rune_id, target_id,
-                            xtea_key, writer, client_seq,
-                        ).await?;
+                            self.config.rune_id,
+                            target_id,
+                            xtea_key,
+                            writer,
+                            client_seq,
+                        )
+                        .await?;
                         self.metrics.inc_runes_used();
                         last_rune = Instant::now();
                     }
@@ -2237,24 +2572,36 @@ impl TibiaBot {
                         self.state.hunt_x.store(cur_x, Ordering::Relaxed);
                         self.state.hunt_y.store(cur_y, Ordering::Relaxed);
                         self.state.hunt_z.store(cur_z, Ordering::Relaxed);
-                        explorer.set_hunt_position(Position { x: cur_x, y: cur_y, z: cur_z });
+                        explorer.set_hunt_position(Position {
+                            x: cur_x,
+                            y: cur_y,
+                            z: cur_z,
+                        });
                     }
 
                     if let Some(cpos) = creature_pos {
-                        let dist = (cpos.x as i32 - cur_x as i32).abs()
+                        let dist = (cpos.x as i32 - cur_x as i32)
+                            .abs()
                             .max((cpos.y as i32 - cur_y as i32).abs());
 
                         if dist <= 1 {
                             // Adjacent — also cast spell (mana > 50%, no players nearby)
                             if self.config.enable_spell && mana_pct > 50 && !players_nearby {
-                                self.say_spell(&self.attack_spell_choice, xtea_key, writer, client_seq).await?;
+                                self.say_spell(
+                                    &self.attack_spell_choice,
+                                    xtea_key,
+                                    writer,
+                                    client_seq,
+                                )
+                                .await?;
                                 self.metrics.inc_spells();
                             }
                             // Strafing — random 1-tile step on cooldown. Exercises
                             // walk path concurrent with combat (Game::playerWalk +
                             // creature_move broadcasts under Combat load).
                             if self.config.enable_strafing
-                                && last_strafe.elapsed() >= Duration::from_millis(self.config.strafe_interval_ms)
+                                && last_strafe.elapsed()
+                                    >= Duration::from_millis(self.config.strafe_interval_ms)
                             {
                                 // 0x65=N, 0x66=E, 0x67=S, 0x68=W (single-step walk opcodes).
                                 // Note: the server may reject the step (out of bounds, blocked tile,
@@ -2262,7 +2609,8 @@ impl TibiaBot {
                                 // bump blocked_walks — that's fine, the goal is to FIRE the path.
                                 let dirs = [0x65u8, 0x66u8, 0x67u8, 0x68u8];
                                 let opcode = dirs[rng.gen_range(0..4)];
-                                self.send_game_packet(writer, xtea_key, client_seq, &[opcode]).await?;
+                                self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
+                                    .await?;
                                 self.metrics.inc_strafes();
                                 last_strafe = Instant::now();
                             }
@@ -2271,8 +2619,10 @@ impl TibiaBot {
                             if let Some(dir) = first_chase_step {
                                 // Path found — send chase step
                                 let opcode = explorer::autowalk_dir_to_opcode(dir);
-                                self.send_game_packet(writer, xtea_key, client_seq, &[0x69]).await?;
-                                self.send_game_packet(writer, xtea_key, client_seq, &[opcode]).await?;
+                                self.send_game_packet(writer, xtea_key, client_seq, &[0x69])
+                                    .await?;
+                                self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
+                                    .await?;
                                 self.metrics.inc_chase_walks();
                                 // Don't block here — let the main loop's move_confirmed
                                 // notification handle the wait. This avoids serialized
@@ -2292,8 +2642,9 @@ impl TibiaBot {
                 }
             }
 
-            if combat_handled { continue; }
-
+            if combat_handled {
+                continue;
+            }
 
             // =================================================================
             // PRIORITY 3: EXPLORE (no creature nearby)
@@ -2301,12 +2652,14 @@ impl TibiaBot {
             // MANA MANAGEMENT: drink mana potion proactively when mana is low
             // (independent of heal — heal only triggers on HP < threshold)
             // =================================================================
-            if self.config.enable_potions && mana_pct < self.config.potion_mana_threshold
+            if self.config.enable_potions
+                && mana_pct < self.config.potion_mana_threshold
                 && max_mana > 0
                 && last_potion.elapsed() >= Duration::from_millis(self.config.potion_cooldown_ms)
                 && self.config.mana_potion_id > 0
             {
-                self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq).await?;
+                self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq)
+                    .await?;
                 self.metrics.inc_potions_used();
                 last_potion = Instant::now();
             }
@@ -2318,8 +2671,12 @@ impl TibiaBot {
                 // Update walk speed
                 let cur_speed = self.state.speed.load(Ordering::Relaxed);
                 if cur_speed > 0 {
-                    let coeffs = self.state.speed_coefficients.lock()
-                        .map(|c| *c).unwrap_or((857.36, 261.29, -4795.01));
+                    let coeffs = self
+                        .state
+                        .speed_coefficients
+                        .lock()
+                        .map(|c| *c)
+                        .unwrap_or((857.36, 261.29, -4795.01));
                     explorer.set_speed(cur_speed, coeffs);
                 }
 
@@ -2363,10 +2720,12 @@ impl TibiaBot {
                 match action {
                     ExplorerAction::SendStep(opcode) | ExplorerAction::SendStopThenStep(opcode) => {
                         if matches!(action, ExplorerAction::SendStopThenStep(_)) {
-                            self.send_game_packet(writer, xtea_key, client_seq, &[0x69]).await?;
+                            self.send_game_packet(writer, xtea_key, client_seq, &[0x69])
+                                .await?;
                         }
                         self.state.last_walk_dir.store(opcode, Ordering::Relaxed);
-                        self.send_game_packet(writer, xtea_key, client_seq, &[opcode]).await?;
+                        self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
+                            .await?;
                         self.metrics.inc_walks();
                     }
                     ExplorerAction::Wait(dur) => {
@@ -2395,7 +2754,8 @@ impl TibiaBot {
                         let mut ml = self.state.local_map.lock().unwrap();
                         if ml.valid {
                             if let Some((gx, gy)) = ml.world_to_grid(bx, by) {
-                                ml.tiles[gx][gy].blocked_count = ml.tiles[gx][gy].blocked_count.saturating_add(1);
+                                ml.tiles[gx][gy].blocked_count =
+                                    ml.tiles[gx][gy].blocked_count.saturating_add(1);
                             }
                         }
                     }
@@ -2414,15 +2774,24 @@ impl TibiaBot {
             // =================================================================
             // PARALLEL: Mana maintenance + spell training
             // =================================================================
-            let potion_ok = last_potion.elapsed() >= Duration::from_millis(self.config.potion_cooldown_ms);
-            if self.config.enable_potions && potion_ok && self.config.mana_potion_id > 0 && mana_pct < 70 {
-                self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq).await?;
+            let potion_ok =
+                last_potion.elapsed() >= Duration::from_millis(self.config.potion_cooldown_ms);
+            if self.config.enable_potions
+                && potion_ok
+                && self.config.mana_potion_id > 0
+                && mana_pct < 70
+            {
+                self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq)
+                    .await?;
                 self.metrics.inc_potions_used();
                 last_potion = Instant::now();
-            } else if self.config.enable_heal && hp_pct >= self.config.heal_threshold
-                && mana_pct > 90 && last_heal.elapsed() >= Duration::from_secs(2)
+            } else if self.config.enable_heal
+                && hp_pct >= self.config.heal_threshold
+                && mana_pct > 90
+                && last_heal.elapsed() >= Duration::from_secs(2)
             {
-                self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq).await?;
+                self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq)
+                    .await?;
                 self.metrics.inc_heals();
                 last_heal = Instant::now();
             }
@@ -2431,15 +2800,17 @@ impl TibiaBot {
             // `static` mode keeps the legacy single-string for A/B comparison;
             // `realistic` mode pulls from the 60/30/10 pool so every bucket of
             // the spell first-char index actually sees traffic.
-            if self.config.enable_chat && last_chat.elapsed() >= Duration::from_millis(self.config.chat_interval_ms) {
+            if self.config.enable_chat
+                && last_chat.elapsed() >= Duration::from_millis(self.config.chat_interval_ms)
+            {
                 if self.config.chat_pool_realistic() {
                     let (text, cat) = pick_realistic_chat(&mut rng);
                     self.say_spell(text, xtea_key, writer, client_seq).await?;
                     self.metrics.inc_chats();
                     match cat {
-                        ChatCategory::NonSpell   => self.metrics.inc_chat_nonspell(),
+                        ChatCategory::NonSpell => self.metrics.inc_chat_nonspell(),
                         ChatCategory::LetterMiss => self.metrics.inc_chat_letter_miss(),
-                        ChatCategory::RealSpell  => self.metrics.inc_chat_real_spell(),
+                        ChatCategory::RealSpell => self.metrics.inc_chat_real_spell(),
                     }
                 } else {
                     let text = format!("Hello_im_rust_bot_{}", self.name);
@@ -2474,13 +2845,16 @@ impl TibiaBot {
             // (close) — code paths not covered by SAY/spell/heal/attack/rune/buff.
             // Identified as missing coverage in sessao 12 profile analysis.
             if self.config.enable_container
-                && last_container.elapsed() >= Duration::from_millis(self.config.container_interval_ms)
+                && last_container.elapsed()
+                    >= Duration::from_millis(self.config.container_interval_ms)
             {
                 if container_is_open {
-                    self.close_container(0, xtea_key, writer, client_seq).await?;
+                    self.close_container(0, xtea_key, writer, client_seq)
+                        .await?;
                     self.metrics.inc_containers_closed();
                 } else {
-                    self.open_backpack(self.config.container_item_id, xtea_key, writer, client_seq).await?;
+                    self.open_backpack(self.config.container_item_id, xtea_key, writer, client_seq)
+                        .await?;
                     self.metrics.inc_containers_opened();
                 }
                 container_is_open = !container_is_open;
@@ -2585,15 +2959,22 @@ impl TibiaBot {
                     break;
                 }
 
-                let from = Position { x: cx, y: cy, z: cz };
-                let to = Position { x: tx, y: ty, z: tz };
+                let from = Position {
+                    x: cx,
+                    y: cy,
+                    z: cz,
+                };
+                let to = Position {
+                    x: tx,
+                    y: ty,
+                    z: tz,
+                };
                 let first_step = {
                     let map_lock = self.state.local_map.lock().unwrap();
                     if !map_lock.valid {
                         None
                     } else {
-                        map::find_path(&map_lock, from, to, 14)
-                            .and_then(|p| p.first().copied())
+                        map::find_path(&map_lock, from, to, 14).and_then(|p| p.first().copied())
                     }
                 };
 
@@ -2627,13 +3008,19 @@ impl TibiaBot {
                         let dx = tx as i32 - cx as i32;
                         let dy = ty as i32 - cy as i32;
                         let dir_opcode = if dx.abs() >= dy.abs() {
-                            if dx > 0 { 0x66 } else { 0x68 } // east / west
+                            if dx > 0 {
+                                0x66
+                            } else {
+                                0x68
+                            } // east / west
                         } else if dy > 0 {
                             0x67 // south
                         } else {
                             0x65 // north
                         };
-                        self.state.last_walk_dir.store(dir_opcode, Ordering::Relaxed);
+                        self.state
+                            .last_walk_dir
+                            .store(dir_opcode, Ordering::Relaxed);
                         let _ = self
                             .send_game_packet(writer, xtea_key, client_seq, &[dir_opcode])
                             .await;
@@ -2647,7 +3034,8 @@ impl TibiaBot {
                         }
                         // Extend the deadline modestly so slow converges
                         // (e.g. 30 tiles from spawn) still complete.
-                        pathing_deadline = pathing_deadline.max(Instant::now() + Duration::from_secs(30));
+                        pathing_deadline =
+                            pathing_deadline.max(Instant::now() + Duration::from_secs(30));
                     }
                 }
             }
@@ -2695,7 +3083,11 @@ impl TibiaBot {
                 // Alternate east/west: 0x66, 0x68, 0x66, 0x68, ... Each pair
                 // returns the bot to the same tile. If either step gets
                 // rejected (0xB5) we just try the other direction next time.
-                let dir = if step_counter.is_multiple_of(2) { 0x66 } else { 0x68 };
+                let dir = if step_counter.is_multiple_of(2) {
+                    0x66
+                } else {
+                    0x68
+                };
                 step_counter = step_counter.wrapping_add(1);
                 // Tiny jitter so 1000 spectators don't nudge in lockstep.
                 let jitter_ms = rng.gen_range(0..200);
@@ -2715,8 +3107,11 @@ impl TibiaBot {
     }
 
     async fn walk_loop(
-        &self, xtea_key: &[u32; 4], writer: &Writer,
-        client_seq: &Arc<AtomicU32>, cancel: &CancellationToken,
+        &self,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
+        client_seq: &Arc<AtomicU32>,
+        cancel: &CancellationToken,
     ) -> Result<(), BoxError> {
         if !self.config.enable_walk {
             cancel.cancelled().await;
@@ -2734,7 +3129,11 @@ impl TibiaBot {
         if hz != 255 {
             let hx = self.state.hunt_x.load(Ordering::Relaxed);
             let hy = self.state.hunt_y.load(Ordering::Relaxed);
-            explorer.set_hunt_position(Position { x: hx, y: hy, z: hz });
+            explorer.set_hunt_position(Position {
+                x: hx,
+                y: hy,
+                z: hz,
+            });
         }
         let mut last_pos = Position { x: 0, y: 0, z: 0 };
 
@@ -2756,7 +3155,9 @@ impl TibiaBot {
                     return Ok(());
                 }
             }
-            if !self.state.in_world.load(Ordering::Relaxed) { continue; }
+            if !self.state.in_world.load(Ordering::Relaxed) {
+                continue;
+            }
 
             if !use_explore {
                 // === Fallback: simple patrol (no map data) ===
@@ -2765,10 +3166,19 @@ impl TibiaBot {
                 let steps = self.state.walk_steps_in_dir.load(Ordering::Relaxed);
                 let dir = if steps < rng.gen_range(3..=6) {
                     let roll: u8 = rng.gen_range(0..10);
-                    if roll < 7 { last_dir }
-                    else {
+                    if roll < 7 {
+                        last_dir
+                    } else {
                         let idx = walks.iter().position(|&w| w == last_dir).unwrap_or(0);
-                        let off = if roll < 9 { if rng.gen_bool(0.5) { 1 } else { 3 } } else { 2 };
+                        let off = if roll < 9 {
+                            if rng.gen_bool(0.5) {
+                                1
+                            } else {
+                                3
+                            }
+                        } else {
+                            2
+                        };
                         walks[(idx + off) % 4]
                     }
                 } else {
@@ -2776,7 +3186,8 @@ impl TibiaBot {
                     [walks[(idx + 1) % 4], walks[(idx + 3) % 4]][rng.gen_range(0..2)]
                 };
                 self.state.last_walk_dir.store(dir, Ordering::Relaxed);
-                self.send_game_packet(writer, xtea_key, client_seq, &[dir]).await?;
+                self.send_game_packet(writer, xtea_key, client_seq, &[dir])
+                    .await?;
                 self.metrics.inc_walks();
                 continue;
             }
@@ -2784,7 +3195,11 @@ impl TibiaBot {
             // === Explorer state machine tick ===
             let (wx, wy, wz) = self.state.get_position();
             let world = WorldSnapshot {
-                pos: Position { x: wx, y: wy, z: wz },
+                pos: Position {
+                    x: wx,
+                    y: wy,
+                    z: wz,
+                },
                 pos_known: self.state.position_known.load(Ordering::Relaxed),
                 in_world: true,
                 // Pause explorer when attacking (combat has priority over exploration)
@@ -2813,8 +3228,12 @@ impl TibiaBot {
             // Update walk speed from character stats (0xA0)
             let cur_speed = self.state.speed.load(Ordering::Relaxed);
             if cur_speed > 0 {
-                let coeffs = self.state.speed_coefficients.lock()
-                    .map(|c| *c).unwrap_or((857.36, 261.29, -4795.01));
+                let coeffs = self
+                    .state
+                    .speed_coefficients
+                    .lock()
+                    .map(|c| *c)
+                    .unwrap_or((857.36, 261.29, -4795.01));
                 explorer.set_speed(cur_speed, coeffs);
             }
 
@@ -2838,13 +3257,16 @@ impl TibiaBot {
             match action {
                 ExplorerAction::SendStep(opcode) => {
                     self.state.last_walk_dir.store(opcode, Ordering::Relaxed);
-                    self.send_game_packet(writer, xtea_key, client_seq, &[opcode]).await?;
+                    self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
+                        .await?;
                     self.metrics.inc_walks();
                 }
                 ExplorerAction::SendStopThenStep(opcode) => {
-                    self.send_game_packet(writer, xtea_key, client_seq, &[0x69]).await?;
+                    self.send_game_packet(writer, xtea_key, client_seq, &[0x69])
+                        .await?;
                     self.state.last_walk_dir.store(opcode, Ordering::Relaxed);
-                    self.send_game_packet(writer, xtea_key, client_seq, &[opcode]).await?;
+                    self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
+                        .await?;
                     self.metrics.inc_walks();
                 }
                 ExplorerAction::Wait(dur) => {
@@ -2879,7 +3301,8 @@ impl TibiaBot {
                     let mut ml = self.state.local_map.lock().unwrap();
                     if ml.valid {
                         if let Some((gx, gy)) = ml.world_to_grid(bx, by) {
-                            ml.tiles[gx][gy].blocked_count = ml.tiles[gx][gy].blocked_count.saturating_add(1);
+                            ml.tiles[gx][gy].blocked_count =
+                                ml.tiles[gx][gy].blocked_count.saturating_add(1);
                         }
                     }
                 }
@@ -2898,8 +3321,11 @@ impl TibiaBot {
     }
 
     async fn chat_loop(
-        &self, xtea_key: &[u32; 4], writer: &Writer,
-        client_seq: &Arc<AtomicU32>, cancel: &CancellationToken,
+        &self,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
+        client_seq: &Arc<AtomicU32>,
+        cancel: &CancellationToken,
     ) -> Result<(), BoxError> {
         if !self.config.enable_chat {
             return Ok(());
@@ -2914,48 +3340,61 @@ impl TibiaBot {
                 _ = sleep(Duration::from_millis(delay)) => {}
                 _ = cancel.cancelled() => return Ok(()),
             }
-            if !self.state.in_world.load(Ordering::Relaxed) { continue; }
+            if !self.state.in_world.load(Ordering::Relaxed) {
+                continue;
+            }
 
             let text = format!("Hello_im_rust_bot_{}", self.name);
             let mut msg = OutputMessage::new();
             msg.add_u8(0x96);
             msg.add_u8(1);
             msg.add_string(&text);
-            self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes()).await?;
+            self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes())
+                .await?;
             self.metrics.inc_chats();
         }
     }
 
     /// Send a spell (0x96 TALKTYPE_SAY).
     async fn say_spell(
-        &self, spell: &str, xtea_key: &[u32; 4], writer: &Writer,
+        &self,
+        spell: &str,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
         client_seq: &Arc<AtomicU32>,
     ) -> Result<(), BoxError> {
         let mut msg = OutputMessage::new();
         msg.add_u8(0x96);
         msg.add_u8(1); // TALKTYPE_SAY
         msg.add_string(spell);
-        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes()).await
+        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes())
+            .await
     }
 
     /// Send USE_ON_CREATURE (opcode 0x84) to use a potion on self.
     /// fromPos = (0xFFFF, 0, 0) tells the server to find the item in inventory.
     async fn use_potion_on_self(
-        &self, potion_id: u16, xtea_key: &[u32; 4], writer: &Writer,
+        &self,
+        potion_id: u16,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
         client_seq: &Arc<AtomicU32>,
     ) -> Result<(), BoxError> {
         let player_id = self.state.player_id.load(Ordering::Relaxed);
-        if player_id == 0 { return Ok(()); }
+        if player_id == 0 {
+            return Ok(());
+        }
 
         let mut msg = OutputMessage::new();
-        msg.add_u8(0x84);     // USE_ON_CREATURE opcode
-        msg.add_u16(0xFFFF);  // fromPos.x = 0xFFFF (search inventory)
-        msg.add_u16(0);       // fromPos.y = 0
-        msg.add_u8(0);        // fromPos.z = 0
+        msg.add_u8(0x84); // USE_ON_CREATURE opcode
+        msg.add_u16(0xFFFF); // fromPos.x = 0xFFFF (search inventory)
+        msg.add_u16(0); // fromPos.y = 0
+        msg.add_u8(0); // fromPos.z = 0
         msg.add_u16(potion_id); // fromItemId = potion sprite ID
-        msg.add_u8(0);        // fromStackPos = 0
+        msg.add_u8(0); // fromStackPos = 0
         msg.add_u32(player_id); // creatureId = self
-        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes()).await
+        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes())
+            .await
     }
 
     /// Send USE_ITEM (opcode 0x82) on the equipped backpack to open it as a
@@ -2964,18 +3403,22 @@ impl TibiaBot {
     /// `ProtocolGame::parseUseItem` in the Canary source: position(5) + itemId(2)
     /// + stackPos(1) + index(1).
     async fn open_backpack(
-        &self, item_id: u16, xtea_key: &[u32; 4], writer: &Writer,
+        &self,
+        item_id: u16,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
         client_seq: &Arc<AtomicU32>,
     ) -> Result<(), BoxError> {
         let mut msg = OutputMessage::new();
-        msg.add_u8(0x82);     // USE_ITEM
-        msg.add_u16(0xFFFF);  // pos.x = inventory marker
-        msg.add_u16(3);       // pos.y = CONST_SLOT_BACKPACK (3)
-        msg.add_u8(0);        // pos.z
+        msg.add_u8(0x82); // USE_ITEM
+        msg.add_u16(0xFFFF); // pos.x = inventory marker
+        msg.add_u16(3); // pos.y = CONST_SLOT_BACKPACK (3)
+        msg.add_u8(0); // pos.z
         msg.add_u16(item_id); // backpack item sprite
-        msg.add_u8(0);        // stackPos = 0
-        msg.add_u8(0);        // index = 0 → server reuses container view slot 0
-        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes()).await
+        msg.add_u8(0); // stackPos = 0
+        msg.add_u8(0); // index = 0 → server reuses container view slot 0
+        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes())
+            .await
     }
 
     /// Send LOOK_AT (opcode 0x8C) on the bot's current position, stackPos=1
@@ -2986,33 +3429,42 @@ impl TibiaBot {
     /// hook path. itemId is sent as 0 because server resolves the actual
     /// thing via pos+stackpos.
     async fn look_at_self_tile(
-        &self, xtea_key: &[u32; 4], writer: &Writer,
+        &self,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
         client_seq: &Arc<AtomicU32>,
     ) -> Result<(), BoxError> {
         let (x, y, z) = self.state.get_position();
-        if x == 0 && y == 0 { return Ok(()); }  // not yet positioned
+        if x == 0 && y == 0 {
+            return Ok(());
+        } // not yet positioned
 
         let mut msg = OutputMessage::new();
-        msg.add_u8(0x8C);     // LOOK_AT
-        msg.add_u16(x);       // pos.x
-        msg.add_u16(y);       // pos.y
-        msg.add_u8(z);        // pos.z
-        msg.add_u16(0);       // itemId (server resolves via pos+stack)
-        msg.add_u8(1);        // stackPos = 1 (creature top of stack)
-        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes()).await
+        msg.add_u8(0x8C); // LOOK_AT
+        msg.add_u16(x); // pos.x
+        msg.add_u16(y); // pos.y
+        msg.add_u8(z); // pos.z
+        msg.add_u16(0); // itemId (server resolves via pos+stack)
+        msg.add_u8(1); // stackPos = 1 (creature top of stack)
+        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes())
+            .await
     }
 
     /// Send CLOSE_CONTAINER (opcode 0x87) for a specific container id.
     /// Wire format from `ProtocolGame::parseCloseContainer` in the Canary source:
     /// just `cid: u8`. Pair with `open_backpack` (which forces cid=0).
     async fn close_container(
-        &self, cid: u8, xtea_key: &[u32; 4], writer: &Writer,
+        &self,
+        cid: u8,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
         client_seq: &Arc<AtomicU32>,
     ) -> Result<(), BoxError> {
         let mut msg = OutputMessage::new();
         msg.add_u8(0x87);
         msg.add_u8(cid);
-        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes()).await
+        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes())
+            .await
     }
 
     /// Send USE_ON_CREATURE (opcode 0x84) to use a rune on a target creature.
@@ -3022,26 +3474,36 @@ impl TibiaBot {
     /// indexes — the index-only spells path is incomplete coverage if no
     /// runes ever fire.
     async fn use_rune_on_creature(
-        &self, rune_id: u16, target_id: u32, xtea_key: &[u32; 4], writer: &Writer,
+        &self,
+        rune_id: u16,
+        target_id: u32,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
         client_seq: &Arc<AtomicU32>,
     ) -> Result<(), BoxError> {
-        if target_id == 0 { return Ok(()); }
+        if target_id == 0 {
+            return Ok(());
+        }
         let mut msg = OutputMessage::new();
         msg.add_u8(0x84);
-        msg.add_u16(0xFFFF);  // fromPos.x = 0xFFFF (search inventory)
+        msg.add_u16(0xFFFF); // fromPos.x = 0xFFFF (search inventory)
         msg.add_u16(0);
         msg.add_u8(0);
         msg.add_u16(rune_id); // rune sprite ID
-        msg.add_u8(0);        // fromStackPos = 0
+        msg.add_u8(0); // fromStackPos = 0
         msg.add_u32(target_id);
-        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes()).await
+        self.send_game_packet(writer, xtea_key, client_seq, msg.as_bytes())
+            .await
     }
 
     /// Priority 1: Heal when HP < 80% (spell if mana, potion if not).
     /// Parallel: mana potion maintenance + spell training when idle (mana > 90%, HP > 80%).
     async fn heal_loop(
-        &self, xtea_key: &[u32; 4], writer: &Writer,
-        client_seq: &Arc<AtomicU32>, cancel: &CancellationToken,
+        &self,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
+        client_seq: &Arc<AtomicU32>,
+        cancel: &CancellationToken,
     ) -> Result<(), BoxError> {
         if !self.config.enable_heal && !self.config.enable_potions {
             cancel.cancelled().await;
@@ -3052,22 +3514,34 @@ impl TibiaBot {
 
         loop {
             let in_combat = self.state.last_damage.lock().await.elapsed() < Duration::from_secs(5);
-            let base_delay = if in_combat { 800 } else { self.config.heal_interval_ms };
+            let base_delay = if in_combat {
+                800
+            } else {
+                self.config.heal_interval_ms
+            };
             let jitter = rng.gen_range(0..=(base_delay / 5));
             tokio::select! {
                 _ = sleep(Duration::from_millis(base_delay + jitter - base_delay / 10)) => {}
                 _ = cancel.cancelled() => return Ok(()),
             }
-            if !self.state.in_world.load(Ordering::Relaxed) { continue; }
+            if !self.state.in_world.load(Ordering::Relaxed) {
+                continue;
+            }
 
             let hp = self.state.health.load(Ordering::Relaxed);
             let max_hp = self.state.max_health.load(Ordering::Relaxed);
             let mana = self.state.mana.load(Ordering::Relaxed);
             let max_mana = self.state.max_mana.load(Ordering::Relaxed);
-            if max_hp == 0 || hp == 0 { continue; }
+            if max_hp == 0 || hp == 0 {
+                continue;
+            }
 
             let hp_pct = (hp as u64 * 100 / max_hp as u64) as u8;
-            let mana_pct = if max_mana > 0 { (mana as u64 * 100 / max_mana as u64) as u8 } else { 0 };
+            let mana_pct = if max_mana > 0 {
+                (mana as u64 * 100 / max_mana as u64) as u8
+            } else {
+                0
+            };
             let has_enough_mana = mana >= self.config.heal_spell_mana_cost;
             let potion_cooldown_ok = self.state.last_potion_use.lock().await.elapsed()
                 >= Duration::from_millis(self.config.potion_cooldown_ms);
@@ -3076,19 +3550,32 @@ impl TibiaBot {
             // Spell if mana available, health potion if not, mana potion to recover
             if hp_pct < self.config.heal_threshold {
                 if self.config.enable_heal && has_enough_mana {
-                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq).await?;
+                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq)
+                        .await?;
                     self.metrics.inc_heals();
                     continue;
                 }
                 if self.config.enable_potions && potion_cooldown_ok {
                     if self.config.health_potion_id > 0 {
-                        self.use_potion_on_self(self.config.health_potion_id, xtea_key, writer, client_seq).await?;
+                        self.use_potion_on_self(
+                            self.config.health_potion_id,
+                            xtea_key,
+                            writer,
+                            client_seq,
+                        )
+                        .await?;
                         *self.state.last_potion_use.lock().await = Instant::now();
                         self.metrics.inc_potions_used();
                         continue;
                     }
                     if self.config.mana_potion_id > 0 && !has_enough_mana {
-                        self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq).await?;
+                        self.use_potion_on_self(
+                            self.config.mana_potion_id,
+                            xtea_key,
+                            writer,
+                            client_seq,
+                        )
+                        .await?;
                         *self.state.last_potion_use.lock().await = Instant::now();
                         self.metrics.inc_potions_used();
                         continue;
@@ -3096,7 +3583,8 @@ impl TibiaBot {
                 }
                 // Last resort
                 if self.config.enable_heal {
-                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq).await?;
+                    self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq)
+                        .await?;
                     self.metrics.inc_heals();
                 }
                 continue;
@@ -3110,7 +3598,13 @@ impl TibiaBot {
                     mana_pct < 70
                 };
                 if use_mana_pot {
-                    self.use_potion_on_self(self.config.mana_potion_id, xtea_key, writer, client_seq).await?;
+                    self.use_potion_on_self(
+                        self.config.mana_potion_id,
+                        xtea_key,
+                        writer,
+                        client_seq,
+                    )
+                    .await?;
                     *self.state.last_potion_use.lock().await = Instant::now();
                     self.metrics.inc_potions_used();
                     continue;
@@ -3119,7 +3613,8 @@ impl TibiaBot {
 
             // === SPELL TRAINING: mana > 90% + HP above threshold ===
             if self.config.enable_heal && hp_pct >= self.config.heal_threshold && mana_pct > 90 {
-                self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq).await?;
+                self.say_spell(&self.config.heal_spell, xtea_key, writer, client_seq)
+                    .await?;
                 self.metrics.inc_heals();
             }
         }
@@ -3131,8 +3626,11 @@ impl TibiaBot {
     /// scheduling jitters — 10s was too tight (7 missed ticks = kick). 4s gives
     /// 15x margin and is still trivial load (15 pings/min/bot).
     async fn ping_loop(
-        &self, xtea_key: &[u32; 4], writer: &Writer,
-        client_seq: &Arc<AtomicU32>, cancel: &CancellationToken,
+        &self,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
+        client_seq: &Arc<AtomicU32>,
+        cancel: &CancellationToken,
     ) -> Result<(), BoxError> {
         sleep(Duration::from_secs(2)).await; // Wait for login to complete
         loop {
@@ -3140,7 +3638,9 @@ impl TibiaBot {
                 _ = sleep(Duration::from_secs(4)) => {}
                 _ = cancel.cancelled() => return Ok(()),
             }
-            if !self.state.in_world.load(Ordering::Relaxed) { continue; }
+            if !self.state.in_world.load(Ordering::Relaxed) {
+                continue;
+            }
             // Record send time for RTT measurement (read_loop measures on 0x1E arrival)
             if let Ok(mut sent) = self.state.ping_sent_at.lock() {
                 *sent = Some(Instant::now());
@@ -3148,14 +3648,18 @@ impl TibiaBot {
             // Send 0x1E (CLIENT_PING), NOT 0x1D (PINGBACK).
             // Falcon Source only updates lastPong when receiving 0x1E from client.
             // Sending 0x1D only echoes back without resetting the ping timeout.
-            self.send_game_packet(writer, xtea_key, client_seq, &[0x1E]).await?;
+            self.send_game_packet(writer, xtea_key, client_seq, &[0x1E])
+                .await?;
             self.metrics.inc_pingbacks();
         }
     }
 
     async fn attack_loop(
-        &self, xtea_key: &[u32; 4], writer: &Writer,
-        client_seq: &Arc<AtomicU32>, cancel: &CancellationToken,
+        &self,
+        xtea_key: &[u32; 4],
+        writer: &Writer,
+        client_seq: &Arc<AtomicU32>,
+        cancel: &CancellationToken,
     ) -> Result<(), BoxError> {
         if !self.config.enable_attack {
             cancel.cancelled().await;
@@ -3168,14 +3672,22 @@ impl TibiaBot {
             // Tiered scan: 100ms in combat, 200ms with target, default idle
             let in_combat = self.state.last_damage.lock().await.elapsed() < Duration::from_secs(5);
             let has_target = self.state.current_attack_target.load(Ordering::Relaxed) != 0;
-            let base_delay = if in_combat { 100 } else if has_target { 200 } else { self.config.attack_scan_interval_ms };
+            let base_delay = if in_combat {
+                100
+            } else if has_target {
+                200
+            } else {
+                self.config.attack_scan_interval_ms
+            };
             let jitter = rng.gen_range(0..=(base_delay / 5));
             let delay = base_delay + jitter - base_delay / 10;
             tokio::select! {
                 _ = sleep(Duration::from_millis(delay)) => {}
                 _ = cancel.cancelled() => return Ok(()),
             }
-            if !self.state.in_world.load(Ordering::Relaxed) { continue; }
+            if !self.state.in_world.load(Ordering::Relaxed) {
+                continue;
+            }
 
             // Send fight modes once
             if !self.state.fight_modes_sent.swap(true, Ordering::Relaxed) {
@@ -3184,34 +3696,49 @@ impl TibiaBot {
                 m.add_u8(self.config.fight_mode);
                 m.add_u8(if self.config.enable_chase { 1 } else { 0 });
                 m.add_u8(if self.config.safe_fight { 1 } else { 0 });
-                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes()).await?;
+                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                    .await?;
             }
 
             let player_id = self.state.player_id.load(Ordering::Relaxed);
             let (cur_x, cur_y, cur_z) = self.state.get_position();
-            let bot_pos = Position { x: cur_x, y: cur_y, z: cur_z };
+            let bot_pos = Position {
+                x: cur_x,
+                y: cur_y,
+                z: cur_z,
+            };
 
             // Find best creature to attack (uses creature_type from protocol, not ID range)
             let map_creature = {
                 let map_lock = self.state.local_map.lock().unwrap();
                 if map_lock.valid {
                     let cur_target = self.state.current_attack_target.load(Ordering::Relaxed);
-                    if let Some((cid, cpos)) = map::find_best_creature(&map_lock, bot_pos, player_id, cur_target) {
-                        let dist = (cpos.x as i32 - cur_x as i32).abs()
+                    if let Some((cid, cpos)) =
+                        map::find_best_creature(&map_lock, bot_pos, player_id, cur_target)
+                    {
+                        let dist = (cpos.x as i32 - cur_x as i32)
+                            .abs()
                             .max((cpos.y as i32 - cur_y as i32).abs());
                         if dist <= self.config.chase_range as i32 {
                             Some((cid, cpos))
                         } else {
                             None
                         }
-                    } else { None }
-                } else { None }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
             };
 
             let (target_id, creature_pos) = if let Some((cid, cpos)) = map_creature {
                 self.metrics.inc_creature_map_hits();
                 if self.bot_index == 1 {
-                    eprintln!("[BOT1] attack: LocalMap hit 0x{:08X} at ({},{},{})", cid, cpos.x, cpos.y, cpos.z);
+                    eprintln!(
+                        "[BOT1] attack: LocalMap hit 0x{:08X} at ({},{},{})",
+                        cid, cpos.x, cpos.y, cpos.z
+                    );
                 }
                 (cid, Some(cpos))
             } else {
@@ -3220,13 +3747,16 @@ impl TibiaBot {
                     let my_z = cur_z;
                     let mut best: Option<(u32, Position, i32)> = None;
                     for (&cid, &pos) in cmap.iter() {
-                        if cid == player_id || pos.z != my_z { continue; }
-                        let dist = (pos.x as i32 - cur_x as i32).abs()
+                        if cid == player_id || pos.z != my_z {
+                            continue;
+                        }
+                        let dist = (pos.x as i32 - cur_x as i32)
+                            .abs()
                             .max((pos.y as i32 - cur_y as i32).abs());
-                        if dist <= self.config.chase_range as i32 {
-                            if best.is_none() || dist < best.unwrap().2 {
-                                best = Some((cid, pos, dist));
-                            }
+                        if dist <= self.config.chase_range as i32
+                            && (best.is_none() || dist < best.unwrap().2)
+                        {
+                            best = Some((cid, pos, dist));
                         }
                     }
                     best.map(|(cid, pos, _)| (cid, pos))
@@ -3237,7 +3767,10 @@ impl TibiaBot {
                 if let Some((cid, cpos)) = from_positions {
                     self.metrics.inc_creature_map_hits();
                     if self.bot_index == 1 {
-                        eprintln!("[BOT1] attack: positions hit 0x{:08X} at ({},{},{})", cid, cpos.x, cpos.y, cpos.z);
+                        eprintln!(
+                            "[BOT1] attack: positions hit 0x{:08X} at ({},{},{})",
+                            cid, cpos.x, cpos.y, cpos.z
+                        );
                     }
                     (cid, Some(cpos))
                 } else {
@@ -3252,12 +3785,15 @@ impl TibiaBot {
             }
 
             // Send attack (melee + spells require server-side target)
-            self.state.current_attack_target.store(target_id, Ordering::Relaxed);
+            self.state
+                .current_attack_target
+                .store(target_id, Ordering::Relaxed);
             {
                 let mut m = OutputMessage::new();
                 m.add_u8(0xA1);
                 m.add_u32(target_id);
-                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes()).await?;
+                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                    .await?;
                 self.metrics.inc_attacks();
                 self.metrics.inc_monsters_targeted();
 
@@ -3273,7 +3809,9 @@ impl TibiaBot {
 
             // Priority 2: Chase to melee + attack spells
             if let Some(cpos) = creature_pos {
-                let dist = (cpos.x as i32 - cur_x as i32).abs().max((cpos.y as i32 - cur_y as i32).abs());
+                let dist = (cpos.x as i32 - cur_x as i32)
+                    .abs()
+                    .max((cpos.y as i32 - cur_y as i32).abs());
 
                 if dist > 1 && dist <= self.config.chase_range as i32 {
                     // Not adjacent — chase toward creature
@@ -3287,8 +3825,10 @@ impl TibiaBot {
                     if let Some(autowalk_dir) = first_step {
                         let opcode = explorer::autowalk_dir_to_opcode(autowalk_dir);
                         self.state.is_chasing.store(true, Ordering::Relaxed);
-                        self.send_game_packet(writer, xtea_key, client_seq, &[0x69]).await?;
-                        self.send_game_packet(writer, xtea_key, client_seq, &[opcode]).await?;
+                        self.send_game_packet(writer, xtea_key, client_seq, &[0x69])
+                            .await?;
+                        self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
+                            .await?;
                         self.metrics.inc_chase_walks();
 
                         tokio::select! {
@@ -3307,7 +3847,11 @@ impl TibiaBot {
                 if self.config.enable_spell && dist <= 1 {
                     let mana = self.state.mana.load(Ordering::Relaxed);
                     let max_mana = self.state.max_mana.load(Ordering::Relaxed);
-                    let mana_pct = if max_mana > 0 { mana * 100 / max_mana } else { 0 };
+                    let mana_pct = if max_mana > 0 {
+                        mana * 100 / max_mana
+                    } else {
+                        0
+                    };
 
                     if mana_pct > 50 {
                         let players_nearby = {
@@ -3317,7 +3861,8 @@ impl TibiaBot {
                                 for gx in 0..map::MAP_WIDTH {
                                     for gy in 0..map::MAP_HEIGHT {
                                         let tile = &map_lock.tiles[gx][gy];
-                                        if tile.has_creature && tile.creature_id != 0
+                                        if tile.has_creature
+                                            && tile.creature_id != 0
                                             && tile.creature_id != player_id
                                             && (0x10000000..0x50000001).contains(&tile.creature_id)
                                         {
@@ -3325,16 +3870,21 @@ impl TibiaBot {
                                             break;
                                         }
                                     }
-                                    if found { break; }
+                                    if found {
+                                        break;
+                                    }
                                 }
                                 found
-                            } else { false }
+                            } else {
+                                false
+                            }
                         };
                         if !players_nearby {
                             // Use attack spell — pre-resolved per bot (round-robin
                             // across `--attack-spell-pool` so getInstantSpell sees
                             // a spread of incantations across bots).
-                            self.say_spell(&self.attack_spell_choice, xtea_key, writer, client_seq).await?;
+                            self.say_spell(&self.attack_spell_choice, xtea_key, writer, client_seq)
+                                .await?;
                             self.metrics.inc_spells();
                         }
                     }
@@ -3346,7 +3896,8 @@ impl TibiaBot {
                 let mut m = OutputMessage::new();
                 m.add_u8(0xA1);
                 m.add_u32(target_id);
-                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes()).await?;
+                self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                    .await?;
             }
         }
     }
@@ -3356,8 +3907,11 @@ impl TibiaBot {
     // =========================================================================
 
     async fn send_game_packet(
-        &self, writer: &Writer, xtea_key: &[u32; 4],
-        client_seq: &Arc<AtomicU32>, inner_payload: &[u8],
+        &self,
+        writer: &Writer,
+        xtea_key: &[u32; 4],
+        client_seq: &Arc<AtomicU32>,
+        inner_payload: &[u8],
     ) -> Result<(), BoxError> {
         // [u8 padding_size][payload][padding] -> padded to multiple of 8
         let total = 1 + inner_payload.len();
@@ -3397,7 +3951,8 @@ impl TibiaBot {
 
         self.metrics.add_bytes_out(packet.len() as i64);
         self.metrics.inc_sent();
-        self.metrics.add_drain_us(start.elapsed().as_micros() as u64);
+        self.metrics
+            .add_drain_us(start.elapsed().as_micros() as u64);
 
         Ok(())
     }

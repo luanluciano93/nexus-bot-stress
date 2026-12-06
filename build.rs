@@ -7,9 +7,6 @@ fn main() -> Result<()> {
         std::env::set_var("PROTOC", protoc_path.canonicalize().unwrap());
     }
 
-    prost_build::compile_protos(
-        &["src/proto/appearances.proto"],
-        &["src/proto/"],
-    )?;
+    prost_build::compile_protos(&["src/proto/appearances.proto"], &["src/proto/"])?;
     Ok(())
 }

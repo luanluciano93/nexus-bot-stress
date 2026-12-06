@@ -22,7 +22,7 @@ Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopbac
 
 ### Requisitos
 
-- Rust 1.75+ (stable) — instale via [rustup](https://rustup.rs)
+- Rust 1.88+ (stable) — instale via [rustup](https://rustup.rs)
 - `protoc` (Protocol Buffers compiler) — usado pelo `build.rs` (`sudo apt install protobuf-compiler`)
 - `appearances.dat` do cliente Tibia 15.23 — **não é distribuído neste repo** (arquivo proprietário do cliente). Copie do seu cliente (`<cliente>/assets/appearances-*.dat`) para `data/appearances.dat`
 - Um servidor Canary/OpenTibiaBR rodando + um endpoint HTTP de login
