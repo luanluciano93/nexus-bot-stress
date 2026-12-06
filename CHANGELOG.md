@@ -2,8 +2,7 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
-
-## [Não lançado]
+As novas versões são geradas automaticamente pelo [release-plz](https://release-plz.dev) a partir das mensagens de commit.
 
 ## [1.0.1] - 2026-12-06
 
@@ -39,6 +38,5 @@ Primeiro release público.
 - Scripts SQL de setup de contas, equipamento, potions e runas
 - Binários pré-compilados para Linux x86_64, Windows x86_64 e macOS (Apple Silicon)
 
-[Não lançado]: https://github.com/luanluciano93/nexus-bot-stress/compare/v1.0.1...HEAD
 [1.0.1]: https://github.com/luanluciano93/nexus-bot-stress/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/luanluciano93/nexus-bot-stress/releases/tag/v1.0.0

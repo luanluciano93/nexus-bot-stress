@@ -1,0 +1,48 @@
+# Configuração do release-plz — https://release-plz.dev/docs/config
+#
+# A cada push na main, o release-plz:
+#   1. abre/atualiza um PR "chore: release vX.Y.Z" com a versão nova e o
+#      CHANGELOG gerado a partir dos commits (feat:, fix:, perf:...);
+#   2. quando esse PR é mergeado, cria a tag e o GitHub Release, e o
+#      workflow release.yml anexa os binários.
+
+[workspace]
+# Não publica no crates.io: a versão atual vem das tags vX.Y.Z do git.
+git_only = true
+semver_check = false
+changelog_update = true
+dependencies_update = false
+pr_labels = ["release"]
+# Só prepara release quando há mudança que afeta quem usa o bot.
+# ci:, docs:, chore:, style: e test: entram no próximo release, mas sozinhos
+# não disparam um.
+release_commits = "^(feat|fix|perf|refactor)(\(.+\))?!?:"
+
+[changelog]
+# O cabeçalho existente do CHANGELOG.md é preservado; novas versões entram
+# logo abaixo dele.
+body = """
+## [{{ version }}]{%- if release_link -%}({{ release_link }}){% endif %} - {{ timestamp | date(format="%Y-%m-%d") }}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}*({{ commit.scope }})* {% endif %}{% if commit.breaking %}[**incompatível**] {% endif %}{{ commit.message | upper_first }}
+{%- endfor %}
+{% endfor %}
+"""
+trim = true
+protect_breaking_commits = true
+sort_commits = "oldest"
+commit_parsers = [
+    { message = "^feat", group = "<!-- 0 -->Adicionado" },
+    { message = "^fix", group = "<!-- 1 -->Corrigido" },
+    { message = "^perf", group = "<!-- 2 -->Performance" },
+    { message = "^refactor", group = "<!-- 3 -->Alterado" },
+    { message = "^revert", group = "<!-- 4 -->Revertido" },
+    { message = "^chore\(deps\)", group = "<!-- 5 -->Dependências" },
+    { message = "^docs", group = "<!-- 6 -->Documentação" },
+    { message = "^chore: release", skip = true },
+    { message = "^release", skip = true },
+    { message = "^(ci|style|test|build|chore)", skip = true },
+    { message = ".*", group = "<!-- 7 -->Outros" },
+]

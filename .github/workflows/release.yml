@@ -1,8 +1,16 @@
 name: Release
 
 on:
+  # Tag criada manualmente (git push origin vX.Y.Z)
   push:
     tags: ["v*"]
+  # Chamado pelo release-plz.yml depois que ele cria a tag e o release
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  # Regerar os binários de uma tag existente
   workflow_dispatch:
     inputs:
       tag:
@@ -101,10 +109,16 @@ jobs:
           ' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Veja o [CHANGELOG](CHANGELOG.md)." > notes.md
           cat notes.md
-      - uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          name: ${{ inputs.tag || github.ref_name }}
-          body_path: notes.md
-          generate_release_notes: true
-          files: dist/*
+
+      - name: Criar release ou anexar binários
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Release já existe (criado pelo release-plz): só anexa os arquivos
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md --generate-notes
+          fi
