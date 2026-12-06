@@ -14,7 +14,7 @@ console-subscriber = { version = "0.4", optional = true }
 reqwest = { version = "0.12", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rsa = { version = "0.9", features = ["std"] }
+rsa = { version = "0.10", features = ["std"] }
 num-bigint = "0.4"
 num-traits = "0.2"
 rand = "0.8"
