@@ -1,0 +1,22 @@
+name: ✨ Sugestão
+description: Ideia de nova funcionalidade ou behavior
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve?
+      description: Ex.: "quero estressar o sistema X do servidor, mas o bot não exercita ele".
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+      description: Como você imagina a funcionalidade (flags, behavior, métricas).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas

@@ -1,0 +1,49 @@
+name: 🐛 Bug
+description: Algo não funciona como esperado
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Obrigado por reportar! Antes de abrir, confira se já não existe uma issue igual.
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o problema e o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Comando usado
+      description: O comando completo do `nexus-bot-stress` (sem senhas).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Saída / logs
+      description: Erros do terminal ou do dashboard. Rode com `--no-tui` para ter a saída em texto.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Versão do bot
+      placeholder: v1.0.0 ou hash do commit
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Servidor alvo
+      description: Engine e versão (ex.: Canary 3.x, protocolo 15.23).
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema operacional
+      options: [Linux, WSL2, Windows, macOS, Outro]
+    validations:
+      required: true

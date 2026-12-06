@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Dúvidas e discussões
+    url: https://github.com/luanluciano93/nexus-bot-stress/discussions
+    about: Perguntas de uso, setup e resultados de testes
+  - name: 🔒 Vulnerabilidade de segurança
+    url: https://github.com/luanluciano93/nexus-bot-stress/security/advisories/new
+    about: Reporte vulnerabilidades em privado
