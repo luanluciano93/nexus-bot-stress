@@ -1,0 +1,42 @@
+# Configuração do cargo-deny — https://embarkstudios.github.io/cargo-deny/
+# Roda no CI (.github/workflows/deny.yml) em todo push/PR e semanalmente.
+
+[graph]
+all-features = true
+
+[advisories]
+# Alertas de segurança do RustSec (https://rustsec.org).
+yanked = "warn"
+unmaintained = "workspace"
+ignore = []
+
+[licenses]
+# Licenças compatíveis com a GPL-3.0 deste projeto.
+allow = [
+    "GPL-3.0-only",
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Avisa (sem falhar) quando a mesma crate aparece em mais de uma versão.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
