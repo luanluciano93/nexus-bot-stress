@@ -11,7 +11,7 @@ readme = "README.md"
 [dependencies]
 tokio = { version = "1", features = ["full", "tracing"] }
 console-subscriber = { version = "0.5", optional = true }
-reqwest = { version = "0.12", features = ["json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "http2", "charset", "system-proxy"] }
 serde_json = "1"
 num-bigint = "0.4"
 rand = "0.10"

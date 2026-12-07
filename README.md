@@ -5,6 +5,7 @@
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 [![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
 [![Downloads](https://img.shields.io/github/downloads/luanluciano93/nexus-bot-stress/total)](https://github.com/luanluciano93/nexus-bot-stress/releases)
+[![Docker](https://img.shields.io/badge/docker-ghcr.io-blue?logo=docker)](https://github.com/luanluciano93/nexus-bot-stress/pkgs/container/nexus-bot-stress)
 
 **Português** | [English](README.en.md)
 
@@ -38,7 +39,33 @@ Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopbac
 
 ### Download
 
-Baixe o binário pronto para Linux, Windows ou macOS na [página de releases](https://github.com/luanluciano93/nexus-bot-stress/releases/latest). Cada pacote traz o executável, os scripts SQL de setup e um arquivo `.sha256` para conferir a integridade. Para usar o binário você só precisa do `appearances.dat` e de um servidor; Rust e `protoc` são necessários apenas para compilar.
+Baixe o binário pronto na [página de releases](https://github.com/luanluciano93/nexus-bot-stress/releases/latest):
+
+| Sistema | Arquivo |
+|---------|---------|
+| Linux x86_64 (estático, qualquer distro) | `nexus-bot-stress-<versão>-x86_64-unknown-linux-musl.tar.gz` |
+| Linux ARM64 (estático: Raspberry Pi 4/5, Graviton, Ampere) | `nexus-bot-stress-<versão>-aarch64-unknown-linux-musl.tar.gz` |
+| Linux x86_64 (glibc) | `nexus-bot-stress-<versão>-x86_64-unknown-linux-gnu.tar.gz` |
+| Windows x86_64 | `nexus-bot-stress-<versão>-x86_64-pc-windows-msvc.zip` |
+| macOS Apple Silicon | `nexus-bot-stress-<versão>-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `nexus-bot-stress-<versão>-x86_64-apple-darwin.tar.gz` |
+
+Cada pacote traz o executável, os scripts SQL de setup e um arquivo `.sha256` para conferir a integridade. Para usar o binário você só precisa do `appearances.dat` e de um servidor; Rust e `protoc` são necessários apenas para compilar.
+
+### Docker
+
+Imagem multi-arquitetura (amd64 e arm64) publicada a cada release:
+
+```bash
+docker run --rm -it --network host   -v "$PWD/data:/data"   ghcr.io/luanluciano93/nexus-bot-stress:latest 200   --host 127.0.0.1 --game-port 7172   --login-url http://127.0.0.1:7777/login   --appearances-dat /data/appearances.dat   --enable-walk --enable-attack --enable-spell
+```
+
+- `-v "$PWD/data:/data"` monta a pasta com o seu `appearances.dat`
+- `--network host` deixa o container acessar um servidor rodando na própria máquina (no Docker Desktop, use `--host host.docker.internal` no lugar)
+- `-it` é necessário para o dashboard; em modo `--no-tui` pode ser omitido
+- Tags: `latest`, a versão exata (`1.1.0`) ou a série (`1.1`)
+
+Para compilar a imagem a partir do código: `docker build -t nexus-bot-stress .`
 
 ### Build a partir do código
 

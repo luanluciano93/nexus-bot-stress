@@ -67,3 +67,62 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --locked
+
+  cross:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Instalar musl
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --locked --target ${{ matrix.target }}
+      - name: Conferir binário estático
+        if: contains(matrix.target, 'musl')
+        run: |
+          BIN=target/${{ matrix.target }}/debug/nexus-bot-stress
+          file "$BIN"
+          file "$BIN" | grep -qE 'static(-pie)? linked'
+          "$BIN" --version
+      - name: Testar Dockerfile.release com o binário musl
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: |
+          mkdir -p docker-bin/amd64
+          cp target/${{ matrix.target }}/debug/nexus-bot-stress docker-bin/amd64/
+          docker build -f Dockerfile.release --platform linux/amd64 -t nexus-bot-stress:release-ci .
+          docker run --rm nexus-bot-stress:release-ci --version
+
+  docker:
+    name: Docker (build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: nexus-bot-stress:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: docker run --rm nexus-bot-stress:ci --version
