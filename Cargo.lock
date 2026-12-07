@@ -1392,7 +1392,7 @@ dependencies = [
  "crossterm",
  "flate2",
  "num-bigint",
- "prost 0.13.5",
+ "prost 0.14.6",
  "prost-build",
  "rand 0.10.4",
  "ratatui",

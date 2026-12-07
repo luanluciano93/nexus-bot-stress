@@ -21,7 +21,7 @@ ratatui = { version = "0.30", features = ["crossterm"] }
 clap = { version = "4", features = ["derive"] }
 sysinfo = "0.32"
 tokio-util = "0.7"
-prost = "0.13"
+prost = "0.14"
 
 [build-dependencies]
 prost-build = "0.13"
