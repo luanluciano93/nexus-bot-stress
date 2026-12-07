@@ -5,6 +5,7 @@
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 [![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
 [![Downloads](https://img.shields.io/github/downloads/luanluciano93/nexus-bot-stress/total)](https://github.com/luanluciano93/nexus-bot-stress/releases)
+[![Docker](https://img.shields.io/badge/docker-ghcr.io-blue?logo=docker)](https://github.com/luanluciano93/nexus-bot-stress/pkgs/container/nexus-bot-stress)
 
 [Português](README.md) | **English**
 
@@ -28,7 +29,17 @@ High-performance load tester for [Canary/OpenTibiaBR](https://github.com/opentib
 
 ### Download
 
-Grab a prebuilt binary for Linux, Windows or macOS from the [releases page](https://github.com/luanluciano93/nexus-bot-stress/releases/latest). Each package ships the executable, the SQL setup scripts and a `.sha256` checksum.
+Grab a prebuilt binary from the [releases page](https://github.com/luanluciano93/nexus-bot-stress/releases/latest): Linux x86_64 and ARM64 (static musl builds that run on any distro, plus a glibc build), Windows x86_64, and macOS (Apple Silicon and Intel). Each package ships the executable, the SQL setup scripts and a `.sha256` checksum.
+
+### Docker
+
+Multi-arch image (amd64/arm64) published on every release:
+
+```bash
+docker run --rm -it --network host   -v "$PWD/data:/data"   ghcr.io/luanluciano93/nexus-bot-stress:latest 200   --host 127.0.0.1 --game-port 7172   --login-url http://127.0.0.1:7777/login   --appearances-dat /data/appearances.dat   --enable-walk --enable-attack --enable-spell
+```
+
+Mount the folder holding your `appearances.dat` at `/data`. `-it` is needed for the dashboard (drop it with `--no-tui`). On Docker Desktop, use `--host host.docker.internal` instead of `--network host`. Tags: `latest`, an exact version (`1.1.0`) or a series (`1.1`). To build from source: `docker build -t nexus-bot-stress .`
 
 ### Requirements
 

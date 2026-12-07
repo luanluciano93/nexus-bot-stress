@@ -1,0 +1,9 @@
+# syntax=docker/dockerfile:1
+# Imagem publicada no ghcr.io a cada release, a partir dos binários estáticos
+# (musl) já compilados pelo workflow release.yml. Para compilar a partir do
+# código-fonte, use o Dockerfile.
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG TARGETARCH
+COPY --chmod=755 docker-bin/${TARGETARCH}/nexus-bot-stress /usr/local/bin/nexus-bot-stress
+WORKDIR /data
+ENTRYPOINT ["/usr/local/bin/nexus-bot-stress"]
