@@ -24,7 +24,7 @@ tokio-util = "0.7"
 prost = "0.13"
 
 [build-dependencies]
-prost-build = "0.13"
+prost-build = "0.14"
 
 [features]
 default = []
