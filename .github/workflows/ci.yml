@@ -101,7 +101,7 @@ jobs:
         run: |
           BIN=target/${{ matrix.target }}/debug/nexus-bot-stress
           file "$BIN"
-          file "$BIN" | grep -qE 'static(-pie)? linked'
+          file "$BIN" | grep -qE 'static(-pie|ally)? linked'
           "$BIN" --version
       - name: Testar Dockerfile.release com o binário musl
         if: matrix.target == 'x86_64-unknown-linux-musl'
