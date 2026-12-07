@@ -594,7 +594,8 @@ async fn run_dashboard(
     let mut last_bytes_in: i64 = 0;
     let mut last_bytes_out: i64 = 0;
     let mut last_packets_in: u64 = 0;
-    let mut sys = System::new();
+    // sysinfo 0.40+: System::new() pode falhar; sem ele o painel mostra CPU/RAM zerados
+    let mut sys = System::new().ok();
     let start_time = std::time::Instant::now();
     let mut frame_count: u64 = 0;
 
@@ -727,10 +728,12 @@ async fn run_dashboard(
         // System metrics — throttle sysinfo to every 5th frame (expensive on Windows)
         frame_count += 1;
         if frame_count % 5 == 1 {
-            sys.refresh_all();
+            if let Some(sys) = sys.as_mut() {
+                sys.refresh_all();
+            }
         }
         let (cpu_usage, ram_mb) = if let Some(pid) = pid {
-            if let Some(process) = sys.process(pid) {
+            if let Some(process) = sys.as_ref().and_then(|sys| sys.process(pid)) {
                 (
                     process.cpu_usage() as f64,
                     process.memory() as f64 / 1024.0 / 1024.0,

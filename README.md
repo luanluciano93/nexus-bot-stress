@@ -3,7 +3,7 @@
 [![CI](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml/badge.svg)](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/luanluciano93/nexus-bot-stress?sort=semver)](https://github.com/luanluciano93/nexus-bot-stress/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
-[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](https://www.rust-lang.org)
 [![Downloads](https://img.shields.io/github/downloads/luanluciano93/nexus-bot-stress/total)](https://github.com/luanluciano93/nexus-bot-stress/releases)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io-blue?logo=docker)](https://github.com/luanluciano93/nexus-bot-stress/pkgs/container/nexus-bot-stress)
 
@@ -31,7 +31,7 @@ Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopbac
 
 ### Requisitos
 
-- Rust 1.88+ (stable) — instale via [rustup](https://rustup.rs)
+- Rust 1.95+ (stable) — instale via [rustup](https://rustup.rs)
 - `protoc` (Protocol Buffers compiler) — usado pelo `build.rs` (`sudo apt install protobuf-compiler`)
 - `appearances.dat` do cliente Tibia 15.23 — **não é distribuído neste repo** (arquivo proprietário do cliente). Copie do seu cliente (`<cliente>/assets/appearances-*.dat`) para `data/appearances.dat`
 - Um servidor Canary/OpenTibiaBR rodando + um endpoint HTTP de login
