@@ -3,6 +3,11 @@
 Todas as mudanças relevantes deste projeto são documentadas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 As novas versões são geradas automaticamente pelo [release-plz](https://release-plz.dev) a partir das mensagens de commit.
+## [1.1.0](https://github.com/luanluciano93/nexus-bot-stress/compare/v1.0.1...v1.1.0) - 2026-12-07
+
+### Adicionado
+
+- Imagem Docker multi-arch e binários para Linux ARM64, Linux estático e macOS Intel ([#10](https://github.com/luanluciano93/nexus-bot-stress/pull/10))
 
 ## [1.0.1] - 2026-12-06
 
