@@ -19,7 +19,7 @@ flate2 = "1"
 crossterm = "0.29"
 ratatui = { version = "0.30", features = ["crossterm"] }
 clap = { version = "4", features = ["derive"] }
-sysinfo = "0.32"
+sysinfo = "0.40"
 tokio-util = "0.7"
 prost = "0.13"
 
