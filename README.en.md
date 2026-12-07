@@ -3,7 +3,7 @@
 [![CI](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml/badge.svg)](https://github.com/luanluciano93/nexus-bot-stress/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/luanluciano93/nexus-bot-stress?sort=semver)](https://github.com/luanluciano93/nexus-bot-stress/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
-[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](https://www.rust-lang.org)
 [![Downloads](https://img.shields.io/github/downloads/luanluciano93/nexus-bot-stress/total)](https://github.com/luanluciano93/nexus-bot-stress/releases)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io-blue?logo=docker)](https://github.com/luanluciano93/nexus-bot-stress/pkgs/container/nexus-bot-stress)
 
@@ -46,7 +46,7 @@ Mount the folder holding your `appearances.dat` at `/data`. `-it` is needed for 
 - `appearances.dat` from a Tibia 15.23 client — **not distributed here** (proprietary client file). Copy it from your client (`<client>/assets/appearances-*.dat`) to `data/appearances.dat`
 - A running Canary/OpenTibiaBR server and an HTTP login endpoint (your AAC or a local stub)
 - Bot accounts created in the server database (see [SETUP.md](SETUP.md), in Portuguese, and the SQL files in `scripts/`)
-- To build from source: Rust 1.88+ ([rustup](https://rustup.rs)) and `protoc` (`sudo apt install protobuf-compiler`)
+- To build from source: Rust 1.95+ ([rustup](https://rustup.rs)) and `protoc` (`sudo apt install protobuf-compiler`)
 
 ### Build from source
 
