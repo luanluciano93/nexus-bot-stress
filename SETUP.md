@@ -1,5 +1,7 @@
 # Setup dos StressBots
 
+> Atalho: o [`docker-compose.yml`](docker-compose.yml) faz os passos 1 a 4 sozinho. Ver [Docker Compose](README.md#docker-compose). O passo a passo abaixo é para o setup manual.
+
 ## Requisitos
 
 - [Crystal Server](https://github.com/zimbadev/crystalserver) rodando (protocolo 15.30)

@@ -1,0 +1,85 @@
+# Prepara as contas e roda o bot contra um Crystal Server, sem instalar Rust.
+#
+#   1. suba o Crystal pelo compose dele (pasta docker/ do repositório do Crystal)
+#   2. aqui:  docker compose build
+#             docker compose run --rm bot
+#             docker compose down
+#
+# Todas as opções ficam em .env (modelo em .env.example). Passo a passo e servidor
+# fora do Docker: seção "Docker Compose" do README.
+name: nexus-bot-stress
+
+x-crystal: &crystal
+  # Entra na rede do compose do Crystal, onde `server` e `database` resolvem.
+  # Para um servidor fora do Docker, use `host` ou `bridge`.
+  network_mode: ${CRYSTAL_NETWORK:-crystalserver_crystalserver-net}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  # Cria contas e personagens, equipa e distribui os bots no mapa; depois termina.
+  setup:
+    <<: *crystal
+    image: mariadb:10.11
+    entrypoint: ["bash", "/app/docker/setup.sh"]
+    environment:
+      DB_HOST: ${DB_HOST:-database}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_USER: ${DB_USER:-crystalserver}
+      DB_PASS: ${DB_PASS:-crystalserver}
+      DB_NAME: ${DB_NAME:-crystalserver}
+      SERVER_HOST: ${SERVER_HOST:-server}
+      SERVER_PORT: ${SERVER_PORT:-7172}
+      BOT_COUNT: ${BOT_COUNT:-5}
+      BOT_PASSWORD: ${BOT_PASSWORD:-test1234}
+      BOT_MAP: ${BOT_MAP:-global}
+      DATAPACK_DIR: /crystalserver
+    volumes:
+      - ./docker:/app/docker:ro
+      - ./scripts:/app/scripts:ro
+      - &crystal-dir
+        type: bind
+        source: ${CRYSTAL_DIR:-../crystalserver}
+        target: /crystalserver
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # Login HTTP mínimo. Para testar também o seu login server ou AAC, defina LOGIN_URL.
+  login-stub:
+    <<: *crystal
+    image: python:3.13-alpine
+    command: ["python", "/login-stub.py"]
+    init: true
+    volumes:
+      - ./docker/login-stub.py:/login-stub.py:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:17777/"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  bot:
+    # Mesma rede do login-stub, que assim é 127.0.0.1 com qualquer CRYSTAL_NETWORK.
+    network_mode: service:login-stub
+    build: .
+    image: ${BOT_IMAGE:-nexus-bot-stress:local}
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      login-stub:
+        condition: service_healthy
+    # Repassa Ctrl+C / `docker compose stop` ao bot, que desconecta antes de sair.
+    init: true
+    stop_grace_period: 30s
+    command: >-
+      ${BOT_COUNT:-5}
+      --duration ${BOT_DURATION:-120}
+      --host ${SERVER_HOST:-server}
+      --game-port ${SERVER_PORT:-7172}
+      --login-url ${LOGIN_URL:-http://127.0.0.1:17777/login}
+      --password ${BOT_PASSWORD:-test1234}
+      --appearances-dat /crystalserver/data/items/appearances.dat
+      ${BOT_ARGS:---no-tui --enable-walk --enable-attack --enable-spell --login-delay-ms 600 --burst-size 1 --burst-pause-ms 0}
+    volumes:
+      - *crystal-dir

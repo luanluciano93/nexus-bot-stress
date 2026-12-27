@@ -2,10 +2,14 @@
 # distribute_bots_global.sh — random distribution dos bots no mapa data-global do Crystal Server
 set -e
 DP=${DATAPACK_DIR:-$HOME/projects/crystalserver}
-SOCK=/run/mysqld/mysqld.sock
 USER="${DB_USER:-crystalserver}"
 PASS="${DB_PASS:-crystalserver}"
 DB="${DB_NAME:-crystalserver}"
+if [ -n "${DB_HOST:-}" ]; then
+  CONN=(-h "$DB_HOST" -P "${DB_PORT:-3306}")
+else
+  CONN=(-S /run/mysqld/mysqld.sock)
+fi
 
 TMP=$(mktemp)
 grep -hoE 'centerx="[0-9]+" centery="[0-9]+" centerz="[0-9]+"' \
@@ -15,8 +19,9 @@ grep -hoE 'centerx="[0-9]+" centery="[0-9]+" centerz="[0-9]+"' \
   > "$TMP"
 TOTAL_SPOTS=$(wc -l < "$TMP")
 echo "total_spawn_spots=$TOTAL_SPOTS"
+[ "$TOTAL_SPOTS" -gt 0 ] || { echo "ERROR: no spawns found in $DP/data-global/world" >&2; exit 1; }
 
-IDS=$(mysql -S "$SOCK" -u "$USER" -p"$PASS" "$DB" -NBe "SELECT id FROM players WHERE name LIKE 'StressBot%' ORDER BY id")
+IDS=$(mysql "${CONN[@]}" -u "$USER" -p"$PASS" "$DB" -NBe "SELECT id FROM players WHERE name LIKE 'StressBot%' ORDER BY id")
 BOT_COUNT=$(echo "$IDS" | wc -l)
 echo "stress_bots=$BOT_COUNT"
 
@@ -31,9 +36,9 @@ SQL=$(mktemp)
 } > "$SQL"
 
 echo "applying $(wc -l < $SQL) SQL lines..."
-mysql -S "$SOCK" -u "$USER" -p"$PASS" "$DB" < "$SQL" 2>&1 | tail -3
+mysql "${CONN[@]}" -u "$USER" -p"$PASS" "$DB" < "$SQL"
 
-mysql -S "$SOCK" -u "$USER" -p"$PASS" "$DB" -e "
+mysql "${CONN[@]}" -u "$USER" -p"$PASS" "$DB" -e "
   SELECT
     COUNT(*) as total,
     COUNT(DISTINCT CONCAT(posx,',',posy,',',posz)) as unique_spots,

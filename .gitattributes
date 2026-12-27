@@ -1,0 +1,2 @@
+# Rodam dentro de containers Linux; CRLF quebraria os scripts em clones no Windows
+*.sh text eol=lf

@@ -5,10 +5,14 @@
 set -e
 
 WORLD=${DATAPACK_DIR:-$HOME/projects/crystalserver}/data-crystal/world
-DB_SOCK=/run/mysqld/mysqld.sock
 DB_USER="${DB_USER:-crystalserver}"
 DB_PASS="${DB_PASS:-crystalserver}"
 DB_NAME="${DB_NAME:-crystalserver}"
+if [ -n "${DB_HOST:-}" ]; then
+  CONN=(-h "$DB_HOST" -P "${DB_PORT:-3306}")
+else
+  CONN=(-S /run/mysqld/mysqld.sock)
+fi
 
 # Extrai centerx/centery/centerz como linhas "x y z" do arquivo de spawns
 TMPFILE=$(mktemp)
@@ -19,9 +23,10 @@ grep -hoE 'centerx="[0-9]+" centery="[0-9]+" centerz="[0-9]+"' \
 
 SPOTS=$(wc -l < "$TMPFILE")
 echo "found $SPOTS valid spawn spots"
+[ "$SPOTS" -gt 0 ] || { echo "ERROR: no spawns found in $WORLD" >&2; exit 1; }
 
 # Lista de IDs de stress bots ordenada
-IDS=$(mysql -S "$DB_SOCK" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" -NBe \
+IDS=$(mysql "${CONN[@]}" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" -NBe \
   "SELECT id FROM players WHERE name LIKE 'StressBot%' ORDER BY id")
 BOT_COUNT=$(echo "$IDS" | wc -l)
 echo "found $BOT_COUNT stress bots"
@@ -42,10 +47,10 @@ SQL_FILE=$(mktemp)
 } > "$SQL_FILE"
 
 echo "applying SQL ($(wc -l < $SQL_FILE) statements)..."
-mysql -S "$DB_SOCK" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" < "$SQL_FILE" 2>&1 | tail -3
+mysql "${CONN[@]}" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" < "$SQL_FILE"
 
 echo "verification:"
-mysql -S "$DB_SOCK" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" -e "
+mysql "${CONN[@]}" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" -e "
   SELECT
     COUNT(*) as total,
     COUNT(DISTINCT CONCAT(posx,',',posy,',',posz)) as unique_spots,

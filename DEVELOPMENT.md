@@ -50,6 +50,8 @@ src/
   network/
     mod.rs             Re-export
     message.rs         OutputMessage/InputMessage (little-endian)
+docker-compose.yml     Setup do banco + login mínimo + bot (Dockerfile = só o bot)
+docker/                setup.sh e login-stub.py usados pelo compose
 scripts/
   *.sql                Setup de accounts/equip/distribuição no DB do datapack
   *.sh                 Profiling perf/flamegraph (quando rodando bot + Crystal Server no WSL)
