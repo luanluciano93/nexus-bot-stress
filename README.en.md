@@ -53,6 +53,8 @@ docker compose down
 
 Defaults: 5 bots for 2 minutes on the `data-global` map, with Crystal Server cloned at `../crystalserver`. Copy `.env.example` to `.env` to change them, or to target a server running outside Docker. Use it on test servers only: every run resets the `StressBot N` characters.
 
+Crystal disconnects clients above `maxPacketsPerSecond` (25 by default, in `config.lua`). With default flags each bot stays below it (peak of 19 packets in 1 s in our tests). Raise the limit before using `--attack-resend-ms 0`, which peaked at 28.
+
 ### Requirements
 
 - `appearances.dat` for Tibia 15.30 — **not distributed here** (proprietary client file). Copy `data/items/appearances.dat` from your Crystal Server folder, or `<client>/assets/appearances-*.dat` from a 15.30 client, to `data/appearances.dat`

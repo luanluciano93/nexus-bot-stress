@@ -100,7 +100,7 @@ O padrão são 5 bots por 2 minutos, no mapa `data-global`, com o Crystal clonad
 
 O setup roda a cada execução e só altera contas `NNNN@stressbot.com` e personagens `StressBot N`: nível, itens e posição voltam ao inicial. Use apenas em servidor de teste.
 
-Se o log do servidor mostrar `exceeding packet per second limit`, aumente o `maxPacketsPerSecond` (padrão 25) no `config.lua` do Crystal e reinicie o servidor: um bot perseguindo monstros chega perto desse limite.
+O Crystal desconecta quem passa de `maxPacketsPerSecond` (padrão 25, no `config.lua`), com `exceeding packet per second limit` no log. Com as flags padrão, cada bot fica abaixo disso: nos testes, o pico foi de 19 pacotes em 1 s. Para gerar mais carga por bot, com `--attack-resend-ms 0` (pico de 28) ou `--stress-spectators-interval-ms` baixo, aumente antes esse limite e reinicie o servidor.
 
 ### Build a partir do código
 
@@ -220,6 +220,7 @@ Detalhes técnicos em [ARCHITECTURE.md](ARCHITECTURE.md). Protocolo, convençõe
 | `--spell-interval-ms` | 8000 | Intervalo de cast de spell |
 | `--attack-scan-interval-ms` | 1500 | Intervalo de scan de ataque |
 | `--attack-resend-ms` | 1000 | Reenvio do ataque (0xA1) com o alvo inalterado. Alvo novo é atacado na hora. `0` = a cada passada de combate (~100 ms) |
+| `--walk-confirm-timeout-ms` | 600 | Tempo sem resposta do servidor até repetir o mesmo passo de perseguição |
 | `--heal-interval-ms` | 2000 | Intervalo de check de heal |
 
 ### Combate
