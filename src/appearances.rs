@@ -33,7 +33,7 @@ pub struct ItemInfo {
     pub deco_kit: bool,    // +2 bytes (u16)
 }
 
-// Floorchange item IDs extracted from server items.xml (winter-update-2025)
+// Floorchange item IDs extracted from Crystal Server data/items/items.xml
 // DOWN: holes, trapdoors, stairs leading down
 const FLOORCHANGE_DOWN: &[u16] = &[
     166, 167, 293, 294, 369, 370, 385, 394, 411, 412, 413, 414, 428, 432, 433, 434, 437, 438, 469,
@@ -48,8 +48,8 @@ const FLOORCHANGE_DOWN: &[u16] = &[
     18647, 18648, 18649, 19143, 19220, 20259, 20260, 20261, 20262, 20263, 20328, 20329, 20330,
     20331, 20332, 20344, 20469, 20470, 20471, 20472, 20473, 20488, 20489, 21034, 21342, 21344,
     21971, 21972, 21973, 22157, 22748, 23364, 27628, 28655, 30452, 30453, 31168, 32020, 33709,
-    34166, 34255, 38831, 38832, 43372, 49161, 49906, 50069, 50070, 50071, 50072, 50082, 50083,
-    50084, 50085, 50121,
+    34166, 34255, 35216, 35494, 38831, 38832, 39817, 43372, 49161, 49906, 50069, 50070, 50071,
+    50072, 50082, 50083, 50084, 50085, 50121, 51366, 51677, 51678, 51679, 51680, 52547,
 ];
 // UP: ramps, stairs (walking N/S/E/W on these changes floor up)
 const FLOORCHANGE_UP: &[u16] = &[
@@ -69,9 +69,13 @@ const FLOORCHANGE_UP: &[u16] = &[
     33260, 33262, 34165, 36444, 36446, 36448, 36450, 37964, 37966, 37968, 37970, 39721, 39722,
     39919, 39921, 39923, 39925, 40262, 40263, 40279, 40281, 40296, 40298, 40302, 40428, 40430,
     40432, 40434, 42391, 42393, 42395, 42397, 42619, 42621, 42623, 42632, 42965, 42967, 42969,
-    42971, 43130, 43132, 43134, 44896, 44898, 44900, 44902, 44942, 44943, 44946, 44948, 45154,
-    45156, 45158, 45160, 49657, 49659, 49661, 49663, 49776, 49777, 49778, 49779, 49780, 49781,
-    49782, 49783, 49937, 49939, 49941, 49943, 50547, 50551, 50553, 50555,
+    42971, 43130, 43132, 43134, 43160, 43162, 43164, 44271, 44273, 44275, 44277, 44560, 44896,
+    44898, 44900, 44902, 44942, 44943, 44946, 44948, 45154, 45156, 45158, 45160, 45395, 45397,
+    45399, 45401, 49657, 49659, 49661, 49663, 49776, 49777, 49778, 49779, 49780, 49781, 49782,
+    49783, 49937, 49939, 49941, 49943, 50547, 50551, 50553, 50555, 51313, 51875, 51877, 51879,
+    51881, 51896, 52172, 52174, 52176, 52237, 52239, 52241, 52243, 52245, 53431, 53433, 53437,
+    53441, 53945, 53947, 53949, 53951, 54020, 54023, 54026, 54185, 54187, 54189, 54224, 54226,
+    54228, 54578, 54581, 54584,
 ];
 
 /// Database of all item appearances loaded from appearances.dat.
@@ -146,6 +150,14 @@ impl ItemDatabase {
         Ok(Self { items })
     }
 
+    /// Build a database from explicit entries, without an appearances.dat.
+    #[cfg(test)]
+    pub fn from_items(items: impl IntoIterator<Item = (u16, ItemInfo)>) -> Self {
+        Self {
+            items: items.into_iter().collect(),
+        }
+    }
+
     /// Get item info by ID. Returns default (non-blocking, no extra bytes) for unknown items.
     #[inline]
     pub fn get(&self, id: u16) -> ItemInfo {
@@ -160,5 +172,30 @@ impl ItemDatabase {
 
     pub fn len(&self) -> usize {
         self.items.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn floorchange_tables_are_sorted_for_binary_search() {
+        assert!(FLOORCHANGE_DOWN.is_sorted_by(|a, b| a < b));
+        assert!(FLOORCHANGE_UP.is_sorted_by(|a, b| a < b));
+    }
+
+    /// Run with `APPEARANCES_DAT=<crystalserver>/data/items/appearances.dat cargo test -- --ignored`.
+    #[test]
+    #[ignore = "needs an appearances.dat from Crystal Server"]
+    fn loads_crystal_appearances() {
+        let path = std::env::var("APPEARANCES_DAT").expect("APPEARANCES_DAT");
+        let db = ItemDatabase::load(Path::new(&path)).unwrap();
+        assert!(db.get(3155).stackable); // sudden death rune
+        assert!(db.get(2854).container); // backpack
+        assert!(FLOORCHANGE_DOWN
+            .iter()
+            .chain(FLOORCHANGE_UP)
+            .all(|&id| db.contains(id)));
     }
 }

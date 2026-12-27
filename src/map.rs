@@ -2,6 +2,7 @@
 
 use crate::appearances::ItemDatabase;
 use crate::network::message::InputMessage;
+use crate::protocol::{CREATURE_ICON_SIZE, CREATURE_TYPE_OWN_SUMMON};
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
@@ -515,7 +516,7 @@ fn skip_unknown_creature(msg: &mut InputMessage) -> Option<(u32, u8)> {
     let creature_id = msg.get_u32();
     let creature_type = msg.get_u8();
     let ret = Some((creature_id, creature_type));
-    if creature_type == 3 || creature_type == 4 {
+    if creature_type == CREATURE_TYPE_OWN_SUMMON {
         if msg.remaining() < 4 {
             return ret;
         }
@@ -533,6 +534,7 @@ fn skip_unknown_creature(msg: &mut InputMessage) -> Option<(u32, u8)> {
     }
     msg.skip(4);
     skip_creature_icons(msg);
+    skip_creature_icons(msg); // second icon list (since 15.25)
     if msg.remaining() < 3 {
         return ret;
     }
@@ -544,7 +546,7 @@ fn skip_unknown_creature(msg: &mut InputMessage) -> Option<(u32, u8)> {
     if ct2 == 0 && msg.remaining() >= 1 {
         msg.skip(1);
     }
-    if (ct2 == 3 || ct2 == 4) && msg.remaining() >= 4 {
+    if ct2 == CREATURE_TYPE_OWN_SUMMON && msg.remaining() >= 4 {
         msg.skip(4);
     }
     if msg.remaining() >= 3 {
@@ -574,6 +576,7 @@ fn skip_outdated_creature(msg: &mut InputMessage) -> Option<(u32, u8)> {
     msg.skip(4); // light + color + speed
 
     skip_creature_icons(msg);
+    skip_creature_icons(msg); // second icon list (since 15.25)
 
     if msg.remaining() < 2 {
         return Some((creature_id, 255));
@@ -588,7 +591,7 @@ fn skip_outdated_creature(msg: &mut InputMessage) -> Option<(u32, u8)> {
     if ct2 == 0 && msg.remaining() >= 1 {
         msg.skip(1);
     } // vocationId
-    if (ct2 == 3 || ct2 == 4) && msg.remaining() >= 4 {
+    if ct2 == CREATURE_TYPE_OWN_SUMMON && msg.remaining() >= 4 {
         msg.skip(4);
     } // masterId
 
@@ -630,11 +633,11 @@ fn skip_creature_icons(msg: &mut InputMessage) {
     }
     let count = msg.get_u8();
     for _ in 0..count {
-        // Each icon: u8 type + u8 category + u16 count
-        if msg.remaining() < 4 {
+        // Each icon: u8 type + u8 category + u16 count + u8
+        if msg.remaining() < CREATURE_ICON_SIZE {
             break;
         }
-        msg.skip(4);
+        msg.skip(CREATURE_ICON_SIZE);
     }
 }
 
@@ -848,7 +851,7 @@ fn reconstruct_path(
 
 /// Check if a creature ID is in the monster range.
 /// OTClient protocolcodes.h: MonsterStartId=0x40000000, NpcStartId=0x80000000.
-/// Canary monsterAutoID starts at 0x50000001 but wider range covers all server variants.
+/// Crystal monsterAutoID starts at 0x50000001 but wider range covers all server variants.
 #[inline]
 pub fn is_monster_id(id: u32) -> bool {
     (0x40000000..0x80000000).contains(&id)
@@ -980,4 +983,65 @@ pub fn find_adjacent_walkable(
     }
 
     best.map(|(pos, _)| pos)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network::message::OutputMessage;
+
+    /// Creature as written by Crystal Server's `ProtocolGame::AddCreature` (15.30).
+    fn creature(known: bool, ctype: u8, icons: u8) -> Vec<u8> {
+        let mut m = OutputMessage::new();
+        if !known {
+            m.add_u32(0); // removed creature
+        }
+        m.add_u32(0x5000_0001);
+        if !known {
+            m.add_u8(ctype);
+            if ctype == 3 {
+                m.add_u32(0x1000_0001);
+            }
+            m.add_string("Dragon Lord");
+        }
+        m.add_bytes(&[100, 2]); // health + direction
+        m.add_u16(128); // outfit
+        m.add_bytes(&[0; 5]);
+        m.add_u16(0); // mount
+        m.add_bytes(&[0, 0, 117, 0]); // light + speed
+        m.add_u8(icons);
+        for _ in 0..icons {
+            m.add_bytes(&[1, 0, 3, 0, 0]);
+        }
+        m.add_u8(0); // second icon list
+        m.add_bytes(if known { &[0, 0] } else { &[0, 0, 0] }); // skull + shield [+ emblem]
+        m.add_u8(ctype);
+        match ctype {
+            0 => m.add_u8(4),
+            3 => m.add_u32(0x1000_0001),
+            _ => {}
+        }
+        m.add_bytes(&[0, 0xFF, 0, 1]);
+        m.into_bytes()
+    }
+
+    #[test]
+    fn creatures_match_crystal_layout() {
+        for ctype in 0..=5u8 {
+            for icons in 0..=3u8 {
+                for known in [false, true] {
+                    let mut data = creature(known, ctype, icons);
+                    data.extend_from_slice(&[0xAB; 8]);
+                    let mut msg = InputMessage::new(data);
+                    let parsed = if known {
+                        skip_outdated_creature(&mut msg)
+                    } else {
+                        skip_unknown_creature(&mut msg)
+                    };
+                    assert_eq!(parsed, Some((0x5000_0001, ctype)));
+                    assert_eq!(msg.remaining(), 8, "type {ctype}, {icons} icons");
+                }
+            }
+        }
+    }
 }

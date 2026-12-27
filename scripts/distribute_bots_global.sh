@@ -1,16 +1,16 @@
 #!/bin/bash
-# distribute_bots_otservbr.sh — random distribution bots para otservbr-global map no WSL
+# distribute_bots_global.sh — random distribution dos bots no mapa data-global do Crystal Server
 set -e
-DP=${DATAPACK_DIR:-$HOME/projects/canary}
+DP=${DATAPACK_DIR:-$HOME/projects/crystalserver}
 SOCK=/run/mysqld/mysqld.sock
-USER="${DB_USER:-canary}"
-PASS="${DB_PASS:-canary}"
-DB=canary
+USER="${DB_USER:-crystalserver}"
+PASS="${DB_PASS:-crystalserver}"
+DB="${DB_NAME:-crystalserver}"
 
 TMP=$(mktemp)
 grep -hoE 'centerx="[0-9]+" centery="[0-9]+" centerz="[0-9]+"' \
-  "$DP/data-otservbr-global/world/otservbr-monster.xml" \
-  "$DP/data-otservbr-global/world/custom/"*-monster.xml 2>/dev/null \
+  "$DP/data-global/world/world-monster.xml" \
+  "$DP/data-global/world/custom/"*-monster.xml 2>/dev/null \
   | sed -E 's/centerx="([0-9]+)" centery="([0-9]+)" centerz="([0-9]+)"/\1 \2 \3/' \
   > "$TMP"
 TOTAL_SPOTS=$(wc -l < "$TMP")

@@ -5,10 +5,10 @@
 # Runs in two modes. User controls the branch switch + rebuild between
 # invocations, so we never touch the server source working tree.
 #
-#   # 1. Make sure falcon is built from origin/main and running via systemd.
+#   # 1. Make sure crystalserver is built from origin/main and running via systemd.
 #   sudo bash scripts/ab_profile_combat_sound.sh capture baseline
 #
-#   # 2. Rebuild falcon from the perf branch, restart systemd, wait for warmup.
+#   # 2. Rebuild crystalserver from the perf branch, restart systemd, wait for warmup.
 #   sudo bash scripts/ab_profile_combat_sound.sh capture patched
 #
 #   # 3. Compare.
@@ -68,23 +68,23 @@ capture_one() {
     echo -1 > /proc/sys/kernel/perf_event_paranoid
     echo  0 > /proc/sys/kernel/kptr_restrict
 
-    local falcon_pid
-    falcon_pid=$(pidof canary || true)
-    [ -n "$falcon_pid" ] || { echo "ERROR: canary not running"; exit 1; }
-    echo "Falcon PID: $falcon_pid"
+    local server_pid
+    server_pid=$(pidof crystalserver || true)
+    [ -n "$server_pid" ] || { echo "ERROR: crystalserver not running"; exit 1; }
+    echo "Crystal PID: $server_pid"
 
     # Record git state so the two runs can be cross-checked.
-    local fs=${SERVER_SRC:-$HOME/projects/canary}
+    local fs=${SERVER_SRC:-$HOME/projects/crystalserver}
     (
         echo "label=$label"
         echo "ts=$(date --iso-8601=seconds)"
-        echo "falcon_pid=$falcon_pid"
+        echo "server_pid=$server_pid"
         echo "bot_count=$BOT_COUNT"
         echo "bot_duration=$BOT_DURATION"
         echo "profile_duration=$PROFILE_DURATION"
         echo "profile_freq=997"
-        git -C "$fs" rev-parse HEAD 2>/dev/null | sed 's/^/falcon_head=/'
-        git -C "$fs" rev-parse --abbrev-ref HEAD 2>/dev/null | sed 's/^/falcon_branch=/'
+        git -C "$fs" rev-parse HEAD 2>/dev/null | sed 's/^/server_head=/'
+        git -C "$fs" rev-parse --abbrev-ref HEAD 2>/dev/null | sed 's/^/server_branch=/'
     ) > "$out/meta.txt"
 
     [ -x "$BOT_BIN" ] || { echo "ERROR: bot binary missing: $BOT_BIN"; exit 1; }
@@ -104,15 +104,15 @@ capture_one() {
 
     echo "[2/3] perf record -F 997 --call-graph dwarf for ${PROFILE_DURATION}s..."
     "$PERF" record -F 997 -g --call-graph dwarf \
-        -p "$falcon_pid" \
-        -o "$out/falcon.data" \
+        -p "$server_pid" \
+        -o "$out/crystal.data" \
         -- sleep "$PROFILE_DURATION" 2>&1 | tail -3
 
     wait "$bot_pid" 2>/dev/null || true
     chown -R "$SUDO_USER:$SUDO_USER" "$out" 2>/dev/null || true
 
     echo "[3/3] reports..."
-    "$PERF" report --stdio -i "$out/falcon.data" --percent-limit 0.1 --no-children 2>/dev/null \
+    "$PERF" report --stdio -i "$out/crystal.data" --percent-limit 0.1 --no-children 2>/dev/null \
         | sed -n '/^# Overhead/,/^$/p' | head -80 > "$out/top_functions.txt"
 
     # Focused percentages for the frames we care about.
@@ -125,9 +125,9 @@ capture_one() {
     cat "$out/frames_of_interest.txt"
 
     if [ -d "$FG" ]; then
-        "$PERF" script -i "$out/falcon.data" 2>/dev/null \
+        "$PERF" script -i "$out/crystal.data" 2>/dev/null \
             | "$FG/stackcollapse-perf.pl" 2>/dev/null \
-            | "$FG/flamegraph.pl" --title "Falcon $label" --colors red --width 2400 \
+            | "$FG/flamegraph.pl" --title "Crystal $label" --colors red --width 2400 \
             > "$out/flamegraph.svg" 2>/dev/null || true
     fi
 
@@ -155,7 +155,7 @@ compare_runs() {
         cat "$patched/meta.txt"
         echo '```'
         echo
-        echo "## Frames of interest (% self-time in canary)"
+        echo "## Frames of interest (% self-time in crystalserver)"
         echo
         printf "| Frame | baseline | patched | delta |\n"
         printf "|---|---|---|---|\n"

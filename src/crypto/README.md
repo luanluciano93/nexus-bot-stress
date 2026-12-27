@@ -5,7 +5,7 @@
 ### Manutenção deste arquivo
 Atualizar sempre que: chaves RSA mudarem, parâmetros XTEA mudarem, fluxo do handshake mudar, novo módulo de criptografia adicionado. Após alterar, verificar se [ARCHITECTURE.md](../../ARCHITECTURE.md) (seções crypto/) e [DEVELOPMENT.md](../../DEVELOPMENT.md) (convenções RSA/XTEA) também precisam de atualização.
 
-Implementa as 3 camadas criptográficas do protocolo Tibia 15.23.
+Implementa as 3 camadas criptográficas do protocolo Tibia 15.30.
 
 ## Módulos
 
@@ -15,7 +15,7 @@ Implementa as 3 camadas criptográficas do protocolo Tibia 15.23.
 
 ### `rsa.rs` — RSA 1024-bit
 - Usado **apenas no login** (opcode 0x0A)
-- Chaves hardcoded do OpenTibia/Canary: `CANARY_RSA_P` × `CANARY_RSA_Q` = modulus N
+- Chaves hardcoded do OpenTibia/Crystal Server: `CRYSTAL_RSA_P` × `CRYSTAL_RSA_Q` = modulus N
 - Exponent E = 65537
 - Encripta bloco de 128 bytes (big-endian, sem padding PKCS)
 - Conteúdo do bloco RSA: XTEA key (4×u32) + session_key + character_name + timestamp + challenge

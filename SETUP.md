@@ -2,9 +2,9 @@
 
 ## Requisitos
 
-- Servidor Canary/OpenTibiaBR rodando
-- MySQL com acesso root ao banco `canary`
-- `appearances.dat` do client na pasta `data/`
+- [Crystal Server](https://github.com/zimbadev/crystalserver) rodando (protocolo 15.30)
+- MySQL com acesso root ao banco `crystalserver`
+- `appearances.dat` na pasta `data/` deste repo (copie `data/items/appearances.dat` do Crystal Server)
 - Bots devem estar **deslogados** ao rodar os scripts SQL
 
 ## 1. Criar Contas e Personagens
@@ -82,7 +82,7 @@ CALL create_stress_players();
 Script unico que limpa items antigos, equipa e adiciona potions:
 
 ```bash
-mysql -u root canary < scripts/equip_bots.sql
+mysql -u root crystalserver < scripts/equip_bots.sql
 ```
 
 ### Equipamento (Knight level 1000)
@@ -99,14 +99,14 @@ Slot 7 (Legs):       Golden Legs         (3364)
 Slot 8 (Feet):       Boots of Haste      (3079)
 ```
 
-### IDs dos Items (Falcon Source / Canary)
+### IDs dos Items (Crystal Server)
 
-Os IDs do Canary sao DIFERENTES do CipSoft classico. Para verificar:
+Os IDs do Crystal Server sao DIFERENTES do CipSoft classico. Para verificar:
 ```bash
 grep -i 'name="ITEM"' data/items/items.xml
 ```
 
-| Item | Falcon ID | CipSoft ID |
+| Item | Crystal ID | CipSoft ID |
 |------|-----------|------------|
 | Demon Helmet | 3387 | 2493 |
 | Magic Plate Armor | 3366 | 2472 |
@@ -129,29 +129,36 @@ grep -i 'name="ITEM"' data/items/items.xml
 
 ## 3. Distribuir em Areas de Spawn
 
-```bash
-mysql -u root canary < scripts/distribute_bots.sql
-```
+Escolha o script conforme o mapa do servidor. Os que leem os spawns do datapack usam `DATAPACK_DIR` (default `$HOME/projects/crystalserver`), `DB_USER`, `DB_PASS` e `DB_NAME` (default `crystalserver`):
 
-Os bots sao distribuidos em round-robin pelas hunts custom. Max 5 bots por coordenada.
+| Mapa | Comando |
+|------|---------|
+| `data-crystal` | `bash scripts/distribute_bots_random.sh` |
+| `data-global` | `bash scripts/distribute_bots_global.sh` |
+| `data-global`, so monstros ate 3500 HP | `python3 scripts/distribute_bots_easy_medium.py` |
+| Custom "Holy Baiak" | `mysql -u root crystalserver < scripts/distribute_bots.sql` |
+
+As coordenadas de `distribute_bots.sql` (e do passo 4 de `fix_bots_complete.sql`) **nao existem** nos mapas que acompanham o Crystal Server.
+
+O `INSERT` da etapa 1 usa a posicao `1000, 1000, 7` apenas como valor inicial; rode um destes scripts antes de iniciar os bots.
 
 ## 3b. (Opcional) Adicionar Runas
 
-Necessário apenas se for rodar com `--enable-rune-use` para exercitar `Spells::getRuneSpellByName` no Falcon. Cria sub-backpack adicional (slot 2 do main bp = pid=32) com 20×100 runas (default sd id=3155).
+Necessário apenas se for rodar com `--enable-rune-use` para exercitar `Spells::getRuneSpellByName` no servidor. Cria sub-backpack adicional dentro do main bp (sid=400) com 20×100 runas (default sd id=3155).
 
 ```bash
-mysql -u root canary < scripts/setup_runes.sql
+mysql -u root crystalserver < scripts/setup_runes.sql
 ```
 
 Para usar outra runa, editar `@RUNE_ID` no topo do script:
 
-| Runa | Falcon ID | Uso |
+| Runa | Crystal ID | Uso |
 |------|-----------|-----|
 | Sudden Death | 3155 | Death damage, default |
-| Ultimate Healing | 3198 | Self-heal range |
+| Ultimate Healing | 3160 | Self-heal range |
 | Heavy Magic Missile | 3198 | Energy damage |
-| Great Fireball | 3174 | Fire AoE |
-| Avalanche | 3175 | Ice AoE |
+| Great Fireball | 3191 | Fire AoE |
+| Avalanche | 3161 | Ice AoE |
 
 ## 4. Executar
 
@@ -240,14 +247,14 @@ SELECT COUNT(*) as contas FROM accounts WHERE email LIKE '%stressbot%';
 -- Personagens com equipamento
 SELECT COUNT(DISTINCT pi.player_id) as equipados
 FROM player_items pi JOIN players p ON pi.player_id = p.id
-WHERE p.name LIKE 'Stress%' AND pi.pid = 0 AND pi.sid = 5;
+WHERE p.name LIKE 'Stress%' AND pi.pid = 5;
 
 -- Potions por bot
 SELECT p.name,
   SUM(CASE WHEN pi.itemtype = 23375 THEN pi.count ELSE 0 END) as hp_pots,
   SUM(CASE WHEN pi.itemtype = 237 THEN pi.count ELSE 0 END) as mana_pots
 FROM player_items pi JOIN players p ON pi.player_id = p.id
-WHERE p.name LIKE 'Stress%' AND pi.pid > 0
+WHERE p.name LIKE 'Stress%'
 GROUP BY p.name LIMIT 5;
 
 -- Distribuicao de spawn

@@ -19,7 +19,7 @@ Contribuições são bem-vindas: correções, novos behaviors, opcodes, métrica
 ## Ambiente
 
 - Rust 1.95+ e `protoc` (ver [README](README.md#requisitos))
-- Um servidor Canary local para testar de ponta a ponta (ver [SETUP.md](SETUP.md))
+- Um Crystal Server local para testar de ponta a ponta (ver [SETUP.md](SETUP.md))
 - Convenções de código, protocolo e regras de teste: [DEVELOPMENT.md](DEVELOPMENT.md)
 
 ## Commits e releases

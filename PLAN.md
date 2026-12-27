@@ -9,8 +9,8 @@ Atualizar sempre que: feature for concluída (marcar checkbox), resultado de tes
 
 ## O que está pronto
 
-### Protocolo Completo (Tibia 15.23)
-- [x] RSA 1024-bit login (chaves OpenTibia/Canary hardcoded)
+### Protocolo Completo (Tibia 15.30)
+- [x] RSA 1024-bit login (chaves OpenTibia/Crystal Server hardcoded)
 - [x] XTEA 32-round criptografia simétrica de pacotes
 - [x] Adler-32 checksum
 - [x] Sequence numbers com flag zlib (bit 31)
@@ -41,7 +41,7 @@ Atualizar sempre que: feature for concluída (marcar checkbox), resultado de tes
 - [x] Anti-oscillation: target stickiness (3 falhas), directional bias, temp blocking
 - [x] Stuck detection e recovery (walk oposto, random, force edge)
 - [x] Diagonal walk (opcodes 0x6A-0x6D)
-- [x] Walk speed dinâmico (fórmula Canary: speedA * ln(speed/2 + speedB) + speedC)
+- [x] Walk speed dinâmico (fórmula Crystal: speedA * ln(speed/2 + speedB) + speedC)
 - [x] ExplorationMap ilimitado (HashMap, sem wrap 256x256)
 - [x] Escadas/teleports: exit_positions tracking, floor change detection (0xBE/0xBF)
 - [x] Multi-floor: parse de floors surface (z=7→0) e underground (center±2)

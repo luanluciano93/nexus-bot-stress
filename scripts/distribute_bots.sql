@@ -4,7 +4,12 @@
 -- Distribui bots em round-robin pelas 5 areas de hunt do Holy Baiak.
 -- Max 5 bots por coordenada (regra do SETUP_BOTS.md).
 --
--- Areas (data-canary/world/custom/*-monster.xml):
+-- ATENCAO: estas coordenadas sao do mapa custom "Holy Baiak" e NAO existem nos
+-- mapas que acompanham o Crystal Server (data-crystal / data-global). Com os mapas
+-- padrao, use distribute_bots_random.sh (data-crystal) ou
+-- distribute_bots_global.sh (data-global).
+--
+-- Areas do mapa custom:
 --   Easy     = Minotaurs       (Z5-7)
 --   Medium   = Spiders         (Z7-8)
 --   Hard     = Burster Spectre (Z7)

@@ -37,7 +37,7 @@ body:
     id: server
     attributes:
       label: Servidor alvo
-      description: Engine e versão (ex.: Canary 3.x, protocolo 15.23).
+      description: "Engine e versão (ex.: Crystal Server 4.1.x, protocolo 15.30)."
     validations:
       required: true
   - type: dropdown

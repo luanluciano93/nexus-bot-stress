@@ -1,5 +1,6 @@
-//! Complete server opcode skip table for the Tibia 15.23 protocol.
-//! Based on TibiaTrace ServerPackets.hpp — enables the parser to advance past
+//! Complete server opcode skip table for the Tibia 15.30 protocol.
+//! Follows Crystal Server's `src/server/network/protocol/protocolgame.cpp`
+//! (<https://github.com/zimbadev/crystalserver>) — enables the parser to advance past
 //! any opcode to reach the ones we care about (map, position, stats, ping).
 
 use crate::appearances::ItemDatabase;
@@ -15,11 +16,13 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         // =====================================================================
         0x0A | // PENDING_STATE
         0x0F | // ENTER_GAME
+        0x1B | // MULTI_OFFLINE_TRAINING_DIALOG
         0x1D | // PING_BACK
         0x1E | // PING
         0x7C | // CLOSE_NPC_TRADE
         0x7F | // CLOSE_TRADE
         0x89 | // CLOSE_FORGE_WINDOW
+        0x9A | // CLOSE_DEPOT_SEARCH
         0xEC | // CLOSE_IMBUEMENT_WINDOW
         0xF7   // MARKET_LEAVE
         => true,
@@ -36,11 +39,10 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         0x34 => skip(msg, 6),  // ATTACHED_EFFECT: u32 + u16
         0x35 => skip(msg, 6),  // DETACH_EFFECT: u32 + u16
         0x38 => skip(msg, 5),  // CREATURE_TYPING: u32 + u8
-        0x5C => skip(msg, 9),  // WEAPON_PROFICIENCY_EXP: u8 + u64
-        0x5E => skip(msg, 8),  // PASSIVE_COOLDOWN: u32 + u32
+        0x5C => skip(msg, 7),  // WEAPON_PROFICIENCY_EXP: u16 itemId + u32 exp + u8
+        0x5E => skip(msg, 11), // PASSIVE_COOLDOWN: u8 id + u8 enum + u32 + u32 + u8 decreasing
         0x63 => skip(msg, 5),  // SEND_CLIENT_CHECK: u32 + u8
         0x6F => skip(msg, 1),  // CLOSE_CONTAINER: u8
-        0x72 => skip(msg, 2),  // DELETE_IN_CONTAINER: u8 + u8
         0x79 => skip(msg, 1),  // DELETE_INVENTORY: u8
         0x82 => skip(msg, 2),  // WORLD_LIGHT: u8 + u8
         0x85 => skip(msg, 3),  // START_STOP_MUSIC: u8 + u16
@@ -50,47 +52,42 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         0x91 => skip(msg, 5),  // CREATURE_SHIELD: u32 + u8
         0x92 => skip(msg, 5),  // CREATURE_WALKTHROUGH: u32 + u8
         0x93 => skip(msg, 6),  // CREATURE_SQUARE: u32 + u8 + u8
-        0x94 => skip(msg, 6),  // PLAYER_HELPERS: u32 + u16
         0x98 => skip(msg, 5),  // GAME_NEWS: u32 + u8
         0x9C => skip(msg, 3),  // BLESSINGS: u16 + u8
         0x9D => skip(msg, 4),  // PRESET: u32
         0xA2 => skip(msg, 9),  // PLAYER_FLAGS: u64 + u8
-        0xA3 => skip(msg, 4),  // CANCEL_ATTACK: u32
+        0xA3 => skip(msg, 8),  // CANCEL_ATTACK: u32 + u32
         0xA4 => skip(msg, 6),  // SPELL_DELAY: u16 + u32
         0xA5 => skip(msg, 5),  // SPELL_GROUP_DELAY: u8 + u32
         0xA6 => skip(msg, 4),  // MULTI_USE_DELAY: u32
         0xA7 => skip(msg, 4),  // FIGHT_MODES: 4× u8
         0xA8 => skip(msg, 1),  // STORE_DEEP_LINK: u8
-        0xAE => skip(msg, 2),  // RULE_VIOLATION_CHANNEL: u16
         0xAF => skip(msg, 16), // EXPERIENCE_TRACKER: u64 + u64
         0xB3 => skip(msg, 2),  // CLOSE_PRIVATE: u16
         0xB5 => skip(msg, 1),  // CANCEL_WALK: u8
         0xB6 => skip(msg, 2),  // WALK_WAIT: u16
         0xB7 => skip(msg, 7),  // UNJUSTIFIED_STATS: 7× u8
         0xB8 => skip(msg, 1),  // PVP_SITUATIONS: u8
-        0xBA => skip(msg, 2),  // SOUL_SEALS_WINDOW: u16
-        0xC1 => skip(msg, 2),  // MONK_STATUS: u8 + u8
+        0xC5 => skip(msg, 2),  // GEM_ATELIER_GEM_REVEALED: u16 gemIndex
         0xCE => skip(msg, 2),  // UPDATE_SUPPLY_TRACKER: u16
         0xD3 => skip(msg, 5),  // VIP_STATE: u32 + u8
         0xD9 => skip(msg, 2),  // BESTIARY_ENTRY_CHANGED: u16
+        0xDB => skip(msg, 8),  // HIRELING_NAME_CHANGE: u32 + u32
         0xDC => skip(msg, 1),  // TUTORIAL: u8
         0xDE => skip(msg, 1),  // DAILY_REWARD_COLLECTION_STATE: u8
         0xE1 => skip(msg, 4),  // REQUEST_PURCHASE_DATA: u32
-        // RESOURCE_BALANCE: u8 resourceType + u32 or u64 depending on type
-        // Charm-related types (>= 10) use u32, coin/bank types use u64
+        // RESOURCE_BALANCE: u8 resourceType + u32 or u64 depending on type.
+        // Charm (0x1E-0x21) and task-board (0x56/0x57) balances are u32, the rest
+        // (bank, money, prey cards, forge, ...) are u64.
         0xEE => {
             if msg.remaining() < 1 { return false; }
-            let resource_type = msg.get_u8();
-            match resource_type {
-                // Charm types: u32 value
-                10..=19 => skip(msg, 4),
-                // Coin/bank/other types: u64 value
+            match msg.get_u8() {
+                0x1E..=0x21 | 0x56 | 0x57 => skip(msg, 4),
                 _ => skip(msg, 8),
             }
         }
         0xEF => skip(msg, 2),  // TIBIA_TIME: u8 hour + u8 minute
         0xF2 => skip(msg, 1),  // COIN_BALANCE_UPDATING: u8
-        0xF3 => skip(msg, 3),  // CHANNEL_EVENT: u16 + u8
 
         // =====================================================================
         // String-only opcodes
@@ -99,8 +96,8 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         0x14 | // LOGIN_ERROR: string
         0x15 | // LOGIN_ADVICE: string
         0xAD | // OPEN_PRIVATE_CHANNEL: string
-        0xB0 | // RULE_VIOLATION_CANCEL: string
-        0xED   // SEND_ERROR: string
+        0xAE | // RULE_VIOLATION_CHANNEL: string
+        0xB0   // RULE_VIOLATION_CANCEL: string
         => skip_string(msg),
 
         // =====================================================================
@@ -116,17 +113,23 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         // CREATURE_SHADER: u16 + string
         0x36 | 0x37 => { skip(msg, 2); skip_string(msg) }
 
-        // ANIMATED_TEXT: position + u8 + string
-        0x84 => { skip(msg, 5 + 1); skip_string(msg) }
+        // REMOVE_MAGIC_EFFECT: position + u16 effectId
+        0x84 => skip(msg, 5 + 2),
+
+        // TEXT_FOR_REPORT: u32 textId + string text + string author
+        0x81 => skip(msg, 4) && skip_string(msg) && skip_string(msg),
+
+        // CHANNEL_EVENT: u16 channelId + string playerName + u8 event
+        0xF3 => skip(msg, 2) && skip_string(msg) && skip(msg, 1),
 
         // RESTING_AREA_STATE: u8 + u8 + string
         0xA9 => { skip(msg, 2); skip_string(msg) }
 
-        // UPDATE_LOOT_TRACKER: u16 + string
-        0xCF => { skip(msg, 2); skip_string(msg) }
+        // UPDATE_LOOT_TRACKER: item + string
+        0xCF => skip_thing(msg, db) && skip_string(msg),
 
-        // STORE_ERROR: u8 + string
-        0xE0 => { skip(msg, 1); skip_string(msg) }
+        // STORE_ERROR / SEND_ERROR: u8 + string
+        0xE0 | 0xED => { skip(msg, 1); skip_string(msg) }
 
         // SHOW_DESCRIPTION: u32 + string
         0xEA => { skip(msg, 4); skip_string(msg) }
@@ -152,8 +155,7 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         // CREATURE_TYPE: u32 + u8 + optional u32
         0x95 => {
             skip(msg, 4);
-            let ct = msg.get_u8();
-            if ct == 3 || ct == 4 { skip(msg, 4); }
+            if msg.get_u8() == CREATURE_TYPE_OWN_SUMMON { return skip(msg, 4); }
             true
         }
 
@@ -161,17 +163,18 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         // Count + loop opcodes
         // =====================================================================
 
-        // GM_ACTIONS: 32× u8 (protocol 15.23)
+        // GM_ACTIONS: 32× u8 (protocol 15.30)
         0x0B => skip(msg, 32),
 
-        // NPC_DIALOG_OPTIONS: u8 count × (u8 + string)
+        // NPC_DIALOG_OPTIONS: u8 + u8 conversationId; 0 = closed (one more u8),
+        // otherwise u32 npcId + u8 count × (u8 + string)
         0x1C => {
-            let count = msg.get_u8() as usize;
-            for _ in 0..count {
-                skip(msg, 1);
-                skip_string(msg);
-            }
-            true
+            if msg.remaining() < 3 { return false; }
+            msg.get_u8();
+            if msg.get_u8() == 0 { return skip(msg, 1); }
+            if !skip(msg, 4) || msg.remaining() < 1 { return false; }
+            let count = msg.get_u8();
+            (0..count).all(|_| skip(msg, 1) && skip_string(msg))
         }
 
         // SUPPLY_STASH: u16 count × (u16 + u32)
@@ -196,11 +199,77 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             true
         }
 
-        // IMBUEMENT_DURATIONS: u8 count × (u8 + u32)
+        // IMBUEMENT_DURATIONS: u8 count × (u8 slot + item + u8 slots ×
+        //   (u8 hasImbuement [+ string name + u16 icon + u32 duration + u8 decaying]))
         0x5D => {
-            let count = msg.get_u8() as usize;
-            skip(msg, count * 5)
+            if msg.remaining() < 1 { return false; }
+            let count = msg.get_u8();
+            for _ in 0..count {
+                if !skip(msg, 1) || !skip_thing(msg, db) || msg.remaining() < 1 { return false; }
+                let slots = msg.get_u8();
+                for _ in 0..slots {
+                    if msg.remaining() < 1 { return false; }
+                    if msg.get_u8() == 1 && !(skip_string(msg) && skip(msg, 2 + 4 + 1)) {
+                        return false;
+                    }
+                }
+            }
+            true
         }
+
+        // SPELL_DATA_MODIFICATION: u16 count × (u16 spellId + u8 + u32)
+        0x60 => {
+            if msg.remaining() < 2 { return false; }
+            let count = msg.get_u16() as usize;
+            skip(msg, count * 7)
+        }
+
+        // DEPOT_ITEMS: u16 count × (u16 itemId + optional u8 tier + u16 count)
+        0x94 => {
+            if msg.remaining() < 2 { return false; }
+            let count = msg.get_u16();
+            for _ in 0..count {
+                if msg.remaining() < 2 { return false; }
+                let item_id = msg.get_u16();
+                if db.get(item_id).upgrade_class > 0 && !skip(msg, 1) { return false; }
+                if !skip(msg, 2) { return false; }
+            }
+            true
+        }
+
+        // TASK_HUNTING_BASE_DATA: u16 count × u16 raceId
+        0xBA => {
+            if msg.remaining() < 2 { return false; }
+            let count = msg.get_u16() as usize;
+            skip(msg, count * 2)
+        }
+
+        // WEAPON_PROFICIENCY_RESHAPE_OFFERS: u16 itemId + u8 + u8 + u8 count × 3 bytes
+        0xBB => {
+            if !skip(msg, 2 + 1 + 1) || msg.remaining() < 1 { return false; }
+            let count = msg.get_u8() as usize;
+            skip(msg, count * 3)
+        }
+
+        // MONK_STATUS / STANCES: u8 sub-channel
+        //   0 (harmony) and 1 (serene): u8; 2 (active stances): u8 count × u16 spellId
+        0xC1 => {
+            if msg.remaining() < 2 { return false; }
+            match msg.get_u8() {
+                0 | 1 => skip(msg, 1),
+                2 => {
+                    let count = msg.get_u8() as usize;
+                    skip(msg, count * 2)
+                }
+                _ => false,
+            }
+        }
+
+        // EXIVA_RESTRICTIONS: 6× u8 + 4 name lists (players added/removed, guilds
+        // added/removed), each u16 count × string.
+        // Crystal may send this *before* 0x17 (LOGIN_SUCCESS): stopping here would
+        // lose the player id and the first map.
+        0xCA => skip(msg, 6) && (0..4).all(|_| skip_string_list(msg)),
 
         // BOSSTIARY_COOLDOWN_TIMER: u16 count × (u32 + u64)
         0xBD => {
@@ -295,11 +364,14 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             true
         }
 
-        // CHANGE_IN_CONTAINER: u8 + u8 + thing
-        0x71 => {
-            skip(msg, 2);
-            skip_thing(msg, db);
-            true
+        // CHANGE_IN_CONTAINER: u8 containerId + u16 slot + item
+        0x71 => skip(msg, 3) && skip_thing(msg, db),
+
+        // DELETE_IN_CONTAINER: u8 containerId + u16 slot + (item that took its place, or u16 0)
+        0x72 => {
+            if !skip(msg, 3) || msg.remaining() < 2 { return false; }
+            if msg.peek_u16() == 0 { return skip(msg, 2); }
+            skip_thing(msg, db)
         }
 
         // =====================================================================
@@ -361,7 +433,9 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         }
 
         // MAGIC_EFFECT (0x83): position(5) + command loop until 0x00 end marker
-        // Commands: 0x03=effect(u16+u8), 0x04=distance(u16+u8+u8+u8), 0x05=dist_reversed(same)
+        // Commands: 0x01=delta(u8), 0x02=delay(u16), 0x03=effect(u16+u8),
+        //   0x04=distance(u16+u8+u8+u8), 0x05=dist_reversed(same),
+        //   0x06=main sound(u8+u16), 0x07=secondary sound(u8+u8+u16)
         0x83 => {
             skip(msg, 5); // position
             loop {
@@ -369,7 +443,10 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
                 let cmd = msg.get_u8();
                 match cmd {
                     0x00 => break, // MAGIC_EFFECTS_END_LOOP
-                    0x03 => { if !skip(msg, 3) { return false; } } // effect: u16 type + u8 source
+                    0x01 => { if !skip(msg, 1) { return false; } } // delta: u8
+                    0x02 => { if !skip(msg, 2) { return false; } } // delay: u16
+                    0x03 | 0x06 => { if !skip(msg, 3) { return false; } } // effect: u16 type + u8 source | sound: u8 source + u16 id
+                    0x07 => { if !skip(msg, 4) { return false; } } // sound: u8 type + u8 source + u16 id
                     0x04 | 0x05 => { if !skip(msg, 5) { return false; } } // distance: u16 type + u8 dx + u8 dy + u8 source
                     _ => return false, // unknown command
                 }
@@ -379,7 +456,8 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
 
         // OPEN_CONTAINER (0x6E): u8 cid + item + string name + u8 capacity +
         //   u8 hasParent + u8 depotSearch + u8 unlocked + u8 pagination +
-        //   u16 totalSize + u16 firstIndex + u8 itemCount + items...
+        //   u16 totalSize + u16 firstIndex + u8 itemCount + items... +
+        //   u8 category + u8 categoryCount × (u8 + string) + u8 movable + u8 holding
         0x6E => {
             if !skip(msg, 1) { return false; } // container id
             if !skip_thing(msg, db) { return false; } // container item appearance
@@ -395,28 +473,38 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             for _ in 0..item_count {
                 if !skip_thing(msg, db) { return false; }
             }
-            true
+            if !skip(msg, 1) || msg.remaining() < 1 { return false; } // selected category
+            let category_count = msg.get_u8();
+            for _ in 0..category_count {
+                if !skip(msg, 1) || !skip_string(msg) { return false; }
+            }
+            skip(msg, 2) // movable + holding player
         }
 
-        // CREATURE_UPDATE (0x8B): u32 creatureId + u8 updateType + creature data
-        // updateType 0 = full creature (like tile data), starts with 0x61/0x62/0x63
+        // CREATURE_UPDATE (0x8B): u32 creatureId + u8 updateType + type-specific data
         0x8B => {
             if msg.remaining() < 5 { return false; }
             skip(msg, 4); // creatureId
-            let _update_type = msg.get_u8();
-            // The creature data starts with a thing_id (u16) like in tile parsing
-            skip_thing(msg, db)
+            match msg.get_u8() {
+                0 => skip_thing(msg, db),         // full creature (0x61/0x62, as in tiles)
+                11..=13 => skip(msg, 1),          // mana percent | show status | vocation
+                14 => skip_creature_icons(msg),   // icon list
+                _ => false,
+            }
         }
 
         // CREATURE_HEALTH (0x8C): u32 creatureId + u8 healthPercent
         0x8C => skip(msg, 5),
 
-        // EDIT_TEXT (0x96): u32 windowId + u16 itemId + u16 maxLen +
-        //   string text + string author + string date
+        // EDIT_TEXT (0x96): u32 windowId + item + u16 maxLen +
+        //   string text + string author + u8 + string date
         0x96 => {
-            if !skip(msg, 4 + 2 + 2) { return false; } // windowId + itemId + maxLen
+            if !skip(msg, 4) { return false; } // windowId
+            if !skip_thing(msg, db) { return false; } // item
+            if !skip(msg, 2) { return false; } // maxLen
             if !skip_string(msg) { return false; } // text
             if !skip_string(msg) { return false; } // author
+            if !skip(msg, 1) { return false; }
             skip_string(msg) // date
         }
 
@@ -440,10 +528,10 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             true
         }
 
-        // CREATE_PRIVATE_CHANNEL (0xB2): u16 channelId + string name
+        // CREATE_PRIVATE_CHANNEL (0xB2): u16 channelId + string name +
+        //   u16 invitedCount × string + u16 excludedCount × string
         0xB2 => {
-            if !skip(msg, 2) { return false; }
-            skip_string(msg)
+            skip(msg, 2) && skip_string(msg) && skip_string_list(msg) && skip_string_list(msg)
         }
 
         // VIP_ADD (0xD2): u32 guid + string name + string desc +
@@ -458,10 +546,34 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             skip(msg, groups) // group IDs
         }
 
-        // ADD_MAP_MARKER (0xDD): position(5) + u8 type + string description
+        // CYCLOPEDIA_MAP_DATA (0xDD): u8 sub-type + data
         0xDD => {
-            if !skip(msg, 6) { return false; } // position + type
-            skip_string(msg) // description
+            if msg.remaining() < 1 { return false; }
+            match msg.get_u8() {
+                // MINIMAP_MARKER: position(5) + u8 type + string description
+                0 => skip(msg, 5 + 1) && skip_string(msg),
+                // DISCOVERY_DATA: u16 count × 4 bytes + 2 lists of u16 count × u16
+                1 => [4, 2, 2].into_iter().all(|entry| {
+                    if msg.remaining() < 2 { return false; }
+                    let count = msg.get_u16() as usize;
+                    skip(msg, count * entry)
+                }),
+                // u16 + u8 + u8 + u8 count × 6 bytes
+                5 => {
+                    if !skip(msg, 2 + 1 + 1) || msg.remaining() < 1 { return false; }
+                    let count = msg.get_u8() as usize;
+                    skip(msg, count * 6)
+                }
+                // DONATIONS: u64 goal + u8 count × (u16 area + u8 improved + u64 donated)
+                9 => {
+                    if !skip(msg, 8) || msg.remaining() < 1 { return false; }
+                    let count = msg.get_u8() as usize;
+                    skip(msg, count * 11)
+                }
+                // SET_CURRENT_AREA | SET_EXPLORING_AREA: u16 areaId
+                10 | 11 => skip(msg, 2),
+                _ => false,
+            }
         }
 
         // ADD_IN_CONTAINER (0x70): u8 containerId + u16 slot + thing
@@ -471,7 +583,7 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         }
 
         // =====================================================================
-        // Newly cataloged opcodes (from winter-update-2025 server analysis)
+        // Newly cataloged opcodes (from server source analysis)
         // =====================================================================
 
         // BOSSTIARY_DATA (0x61): 18× u16 = 36 bytes fixed
@@ -486,14 +598,14 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         // PREY_PRICES (0xE9): u32 rerollPrice + u8 bonusReroll + u8 listPrice
         0xE9 => skip(msg, 6),
 
-        // UPDATE_IMPACT_TRACKER (0xCC): u8 type + u32 amount + optional u8 element
+        // UPDATE_IMPACT_TRACKER (0xCC): u8 type + u32 amount + type-specific data
         0xCC => {
             if msg.remaining() < 1 { return false; }
-            let tracker_type = msg.get_u8();
-            if tracker_type == 0 { // ANALYZER_HEAL
-                skip(msg, 4) // amount only
-            } else {
-                skip(msg, 5) // amount + element
+            match msg.get_u8() {
+                0 => skip(msg, 4),                             // heal
+                1 => skip(msg, 4 + 1),                         // damage dealt: + u8 element
+                2 => skip(msg, 4 + 1) && skip_string(msg),     // damage received: + target name
+                _ => false,
             }
         }
 
@@ -549,12 +661,18 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             true
         }
 
-        // BESTIARY_SEARCH (0xD6): string text + u16 count × (u16 raceId + u8 + u8 + u16) + u16
+        // BESTIARY_SEARCH (0xD6): string text + u16 count × (u16 raceId + u8 leader +
+        //   u8 progress [+ u8 occurrence + u8 if progress > 0] + u16 animusBonus) + u16
         0xD6 => {
             if !skip_string(msg) { return false; } // search text
             if msg.remaining() < 2 { return false; }
-            let count = msg.get_u16() as usize;
-            if !skip(msg, count * 6) { return false; } // raceId(2) + progress(1) + occurrence(1) + animusBonus(2)
+            let count = msg.get_u16();
+            for _ in 0..count {
+                if !skip(msg, 2 + 1) || msg.remaining() < 1 { return false; }
+                let progress = msg.get_u8();
+                if progress > 0 && !skip(msg, 2) { return false; }
+                if !skip(msg, 2) { return false; }
+            }
             skip(msg, 2) // animusMasteryPoints
         }
 
@@ -602,19 +720,23 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             true
         }
 
-        // PLAYER_GOODS (0x7B): u8 count × (u16 itemId + u16 count) [new protocol]
+        // PLAYER_GOODS (0x7B): u16 count × (u16 itemId + u16 count)
         0x7B => {
-            if msg.remaining() < 1 { return false; }
-            let count = msg.get_u8() as usize;
+            if msg.remaining() < 2 { return false; }
+            let count = msg.get_u16() as usize;
             skip(msg, count * 4) // itemId(2) + count(2)
         }
 
-        // WEAPON_PROFICIENCY_INFO (0xC4): u16 itemId + u32 exp + u8 count × (u8 + u8)
+        // WEAPON_PROFICIENCY_INFO (0xC4): u16 itemId + u32 exp + u8 count × (u8 + u8) +
+        //   u8 modifiedCount × (u8 level + u8 position + u16 perkType + u8 value)
         0xC4 => {
             if !skip(msg, 6) { return false; } // itemId + experience
             if msg.remaining() < 1 { return false; }
             let count = msg.get_u8() as usize;
-            skip(msg, count * 2) // level + position per perk
+            if !skip(msg, count * 2) { return false; } // level + position per perk
+            if msg.remaining() < 1 { return false; }
+            let modified = msg.get_u8() as usize;
+            skip(msg, modified * 5)
         }
 
         // PARTY_ANALYZER (0x2B): u32 time + u32 leaderId + u8 priceType +
@@ -638,27 +760,25 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             true
         }
 
-        // CHANNEL_EVENT (0xF3) already handled above as fixed-size
         // These opcodes should never be sent to bots or are client-to-server only:
-        // 0xCA (client parseUpdateContainer), 0xD0 (unused), 0xE2/0xE4/0xE5 (client requests),
-        // 0xF0/0xF1/0xF4 (client requests), 0xFB-0xFE (store, not implemented)
-        0xCA | 0xD0 | 0xE2 | 0xE4 | 0xE5 | 0xF0 | 0xF1 | 0xF4 |
+        // 0xD0 (unused), 0xF0/0xF1/0xF4 (client requests), 0xFB-0xFE (store)
+        0xD0 | 0xF0 | 0xF1 | 0xF4 |
         0xFB | 0xFC | 0xFD | 0xFE => true, // Should never arrive; skip gracefully
 
         // SCREENSHOT_BANNER (0x75): u8 subType + type-specific data
         0x75 => {
             if msg.remaining() < 1 { return false; }
-            let sub_type = msg.get_u8();
-            match sub_type {
-                0 => skip(msg, 1),                                  // BANNER_INFO: u8
-                1 => skip_string(msg),                              // ACHIEVEMENT: string
-                2 => skip_string(msg),                              // TITLE: string
-                3 => { skip(msg, 2); skip_string(msg); skip(msg, 1) } // COSMETIC: u16+string+u8
-                4 => skip(msg, 2),                                  // LEVEL: u16
-                5 => skip(msg, 3),                                  // SKILL: u8+u16
-                6 | 7 => skip(msg, 3),                              // BESTIARY/BOSSTIARY_PROGRESS: u16+u8
-                8 => { skip_string(msg); skip(msg, 1) }             // QUEST: string+u8
-                9 => { skip(msg, 2); skip_string(msg) }             // PROFICIENCY: u16+string
+            match msg.get_u8() {
+                1 => skip(msg, 1),                                          // BANNER_INFO: u8
+                2 | 3 => skip_string(msg),                                  // ACHIEVEMENT | TITLE: string
+                4 | 11 | 12 => skip(msg, 2),                                // LEVEL | BOUNTY_TASK | WEEKLY_TASK: u16
+                5 => skip(msg, 3),                                          // SKILL: u8+u16
+                6 | 7 => skip(msg, 3),                                      // BESTIARY/BOSSTIARY_PROGRESS: u16+u8
+                8 => skip_string(msg) && skip(msg, 1),                      // QUEST: string+u8
+                9 => skip(msg, 2) && skip_string(msg) && skip(msg, 1),      // COSMETIC: u16+string+u8
+                10 => skip(msg, 2) && skip_string(msg),                     // PROFICIENCY: u16+string
+                13 => skip(msg, 4),                                         // SPELL: u32
+                14 => skip(msg, 2 + 4),                                     // LEADER_MONSTER: u16+u32
                 _ => false
             }
         }
@@ -771,9 +891,13 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
 
         // HIGHSCORES (0xB1): complex but deterministic with explicit counts
         0xB1 => {
-            if !skip(msg, 1) { return false; } // data available flag
-            if !skip(msg, 1) { return false; } // world count (always 1)
-            if !skip_string(msg) { return false; } // world name
+            if msg.remaining() < 1 { return false; }
+            if msg.get_u8() == 1 { return true; } // no data available
+            if msg.remaining() < 1 { return false; }
+            let world_count = msg.get_u8();
+            for _ in 0..world_count {
+                if !skip_string(msg) { return false; } // world name
+            }
             if !skip_string(msg) { return false; } // selected world
             if !skip(msg, 2) { return false; } // category + battleye
             if msg.remaining() < 1 { return false; }
@@ -857,24 +981,27 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
             true
         }
 
-        // BESTIARY_CHARMS (0xD8): u64 resetCost + u8 charmCount × charm data +
-        //   u8 slots + u16 raceCount × u32
+        // BESTIARY_CHARMS (0xD8): u64 resetCost + u8 charmCount × (u8 id + u8 tier +
+        //   u8 hasRace [+ u16 raceId + u32 removeCost]) + u8 slots +
+        //   u16 raceCount × (u16 raceId + u8 + u8 flag [+ u8])
         0xD8 => {
             if !skip(msg, 8) { return false; } // resetCost u64
             if msg.remaining() < 1 { return false; }
-            let charm_count = msg.get_u8() as usize;
+            let charm_count = msg.get_u8();
             for _ in 0..charm_count {
                 if msg.remaining() < 3 { return false; }
-                let _charm_id = msg.get_u8();
-                let tier = msg.get_u8();
-                let has_race = msg.get_u8();
-                if tier > 0 && has_race == 1
-                    && !skip(msg, 2 + 4) { return false; } // raceId + removeCost
+                skip(msg, 2); // charm id + tier
+                if msg.get_u8() == 1 && !skip(msg, 2 + 4) { return false; }
             }
             if !skip(msg, 1) { return false; } // available slots
             if msg.remaining() < 2 { return false; }
-            let race_count = msg.get_u16() as usize;
-            skip(msg, race_count * 4) // u32 per raceId (note: uses u32 not u16)
+            let race_count = msg.get_u16();
+            for _ in 0..race_count {
+                if msg.remaining() < 4 { return false; }
+                skip(msg, 3);
+                if msg.get_u8() == 1 && !skip(msg, 1) { return false; }
+            }
+            true
         }
 
         // BOSSTIARY_SLOTS (0x62): 12 bytes fixed + 3 conditional slot blocks + optional boss list
@@ -925,12 +1052,12 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         // 0x5F (OPEN_WHEEL — delegated to wheel class),
         // 0x86 (FORGING_DATA — nested classification loops),
         // 0x87 (OPEN_FORGE — buffer position manipulations),
-        // 0xBB (does NOT exist in server — safe to skip 0 bytes),
         // 0xC7 (CYCLOPEDIA_HOUSE_LIST — house state branches),
         // 0xC8 (OUTFIT_WINDOW — deeply nested outfit/mount/familiar loops),
         // 0xD7 (BESTIARY_MONSTER_DATA — multi-level conditionals with loot/element loops),
         // 0xDA (CYCLOPEDIA_CHARACTER — 10+ sub-type variants),
         // 0xE8 (PREY_DATA — 6 state branches with outfit conditionals),
+        // 0xE2/0xE4/0xE5 (DAILY_REWARD — reward lists per day),
         // 0xEB (IMBUEMENT_WINDOW — type-dependent with item/imbuement loops),
         // 0xF8 (MARKET_DETAIL — 20+ conditional property blocks),
         // 0xF9 (MARKET_BROWSE — 3 sub-variants with oldProtocol branches)
@@ -938,10 +1065,8 @@ pub fn skip_server_opcode(op: u8, msg: &mut InputMessage, db: &ItemDatabase) -> 
         0x86 | 0x87 |
         0xC7 | 0xC8 |
         0xD7 | 0xDA | 0xE8 |
+        0xE2 | 0xE4 | 0xE5 |
         0xEB | 0xF8 | 0xF9 => false,
-
-        // 0xBB does not exist in the server — treat as 0-byte opcode
-        0xBB => true,
 
         // Unknown opcode
         _ => false,
@@ -994,94 +1119,40 @@ fn skip_mount(msg: &mut InputMessage) -> bool {
     }
 }
 
+/// List of u16 count × string.
+fn skip_string_list(msg: &mut InputMessage) -> bool {
+    if msg.remaining() < 2 {
+        return false;
+    }
+    let count = msg.get_u16();
+    (0..count).all(|_| skip_string(msg))
+}
+
+/// The only creature type followed by a `u32 masterId` on the wire
+/// (`CREATURETYPE_SUMMON_PLAYER` in Crystal Server).
+pub const CREATURE_TYPE_OWN_SUMMON: u8 = 3;
+
+/// Bytes per creature icon: u8 icon + u8 category + u16 count + u8 (added in 15.25).
+pub const CREATURE_ICON_SIZE: usize = 5;
+
 fn skip_creature_icons(msg: &mut InputMessage) -> bool {
     if msg.remaining() < 1 {
         return false;
     }
     let count = msg.get_u8() as usize;
-    skip(msg, count * 4) // each: u8 + u8 + u16
+    skip(msg, count * CREATURE_ICON_SIZE)
 }
 
 /// Skip a full unknown creature (0x61) in tile data.
-pub fn skip_unknown_creature(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 10 {
-        return false;
-    }
-    skip(msg, 4); // remove
-    skip(msg, 4); // creatureId
-    let ct = msg.get_u8();
-    if ct == 3 || ct == 4 {
-        skip(msg, 4);
-    } // masterId
-    skip_string(msg); // name
-    if !skip(msg, 2) {
-        return false;
-    } // health + direction
-    if !skip_outfit(msg) {
-        return false;
-    }
-    if !skip_mount(msg) {
-        return false;
-    }
-    if !skip(msg, 4) {
-        return false;
-    } // light + color + speed(u8+u8+u16)
-    if !skip_creature_icons(msg) {
-        return false;
-    }
-    if msg.remaining() < 3 {
-        return false;
-    }
-    skip(msg, 3); // skull + shield + emblem
-    if msg.remaining() < 1 {
-        return false;
-    }
-    let ct2 = msg.get_u8();
-    if ct2 == 0 {
-        skip(msg, 1);
-    } // vocationId
-    if ct2 == 3 || ct2 == 4 {
-        skip(msg, 4);
-    } // masterId
-    skip(msg, 3); // speech + mark + inspection
-    skip(msg, 1) // walkthrough
+pub fn skip_unknown_creature(msg: &mut InputMessage, db: &ItemDatabase) -> bool {
+    // removeId + creatureId
+    skip(msg, 4 + 4) && skip_unknown_creature_after_id(msg, db)
 }
 
 /// Skip a known/outdated creature (0x62) in tile data.
 pub fn skip_outdated_creature(msg: &mut InputMessage) -> bool {
-    if msg.remaining() < 6 {
-        return false;
-    }
-    skip(msg, 4); // creatureId
-    skip(msg, 2); // health + direction
-    if !skip_outfit(msg) {
-        return false;
-    }
-    if !skip_mount(msg) {
-        return false;
-    }
-    if !skip(msg, 4) {
-        return false;
-    } // light + color + speed
-    if !skip_creature_icons(msg) {
-        return false;
-    }
-    if msg.remaining() < 2 {
-        return false;
-    }
-    skip(msg, 2); // skull + shield
-    if msg.remaining() < 1 {
-        return false;
-    }
-    let ct2 = msg.get_u8();
-    if ct2 == 0 {
-        skip(msg, 1);
-    }
-    if ct2 == 3 || ct2 == 4 {
-        skip(msg, 4);
-    }
-    skip(msg, 3); // speech + mark + inspection
-    skip(msg, 1) // walkthrough
+    // creatureId
+    skip(msg, 4) && skip_outdated_creature_after_id(msg)
 }
 
 /// Skip a creature direction update (0x63) in tile data.
@@ -1105,76 +1176,36 @@ pub fn skip_unknown_creature_after_type(
     _db: &ItemDatabase,
     ct: u8,
 ) -> bool {
-    if (ct == 3 || ct == 4) && !skip(msg, 4) {
+    if ct == CREATURE_TYPE_OWN_SUMMON && !skip(msg, 4) {
         return false;
-    }
-    skip_string(msg);
-    if !skip(msg, 2) {
-        return false;
-    }
-    if !skip_outfit(msg) {
-        return false;
-    }
-    if !skip_mount(msg) {
-        return false;
-    }
-    if !skip(msg, 4) {
-        return false;
-    }
-    if !skip_creature_icons(msg) {
-        return false;
-    }
-    if msg.remaining() < 3 {
-        return false;
-    }
-    skip(msg, 3);
-    if msg.remaining() < 1 {
-        return false;
-    }
-    let ct2 = msg.get_u8();
-    if ct2 == 0 {
-        skip(msg, 1);
-    }
-    if ct2 == 3 || ct2 == 4 {
-        skip(msg, 4);
-    }
-    skip(msg, 3);
-    skip(msg, 1)
+    } // masterId
+    skip_string(msg) && skip_creature_body(msg, 3) // name; skull + shield + emblem
 }
 
 /// Skip outdated creature data AFTER creatureId has already been read.
 pub fn skip_outdated_creature_after_id(msg: &mut InputMessage) -> bool {
-    if !skip(msg, 2) {
-        return false;
-    } // health + direction
-    if !skip_outfit(msg) {
-        return false;
-    }
-    if !skip_mount(msg) {
-        return false;
-    }
-    if !skip(msg, 4) {
-        return false;
-    } // light + color + speed
-    if !skip_creature_icons(msg) {
-        return false;
-    }
-    if msg.remaining() < 2 {
+    skip_creature_body(msg, 2) // skull + shield (no guild emblem)
+}
+
+/// Skip the part shared by 0x61 and 0x62, from the health percent to the end.
+/// `marks` is the size of the skull/shield/emblem run, the only difference between them.
+fn skip_creature_body(msg: &mut InputMessage, marks: usize) -> bool {
+    let ok = skip(msg, 2) // health + direction
+        && skip_outfit(msg)
+        && skip_mount(msg)
+        && skip(msg, 4) // light + color + speed(u8+u8+u16)
+        && skip_creature_icons(msg)
+        && skip_creature_icons(msg) // second icon list (since 15.25)
+        && skip(msg, marks);
+    if !ok || msg.remaining() < 1 {
         return false;
     }
-    skip(msg, 2); // skull + shield
-    if msg.remaining() < 1 {
-        return false;
-    }
-    let ct2 = msg.get_u8();
-    if ct2 == 0 {
-        skip(msg, 1);
-    }
-    if ct2 == 3 || ct2 == 4 {
-        skip(msg, 4);
-    }
-    skip(msg, 3); // speech + mark + inspection
-    skip(msg, 1) // walkthrough
+    let extra = match msg.get_u8() {
+        0 => 1,                        // player: vocationId
+        CREATURE_TYPE_OWN_SUMMON => 4, // masterId
+        _ => 0,
+    };
+    skip(msg, extra + 3 + 1) // speech + mark + inspection + walkthrough
 }
 
 /// Skip a thing (item or creature) in tile data.
@@ -1184,7 +1215,7 @@ pub fn skip_thing(msg: &mut InputMessage, db: &ItemDatabase) -> bool {
     }
     let thing_id = msg.get_u16();
     match thing_id {
-        0x61 => skip_unknown_creature(msg),
+        0x61 => skip_unknown_creature(msg, db),
         0x62 => skip_outdated_creature(msg),
         0x63 => skip_creature_turn(msg),
         item_id => skip_item_attributes(msg, db, item_id),
@@ -1262,4 +1293,356 @@ pub fn skip_tile_description(msg: &mut InputMessage, db: &ItemDatabase) -> bool 
         msg.get_u16();
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    //! Packets are built field by field in the order Crystal Server writes them
+    //! (`protocolgame.cpp`). Each one is followed by a sentinel: a skip that is one
+    //! byte short or long would desynchronise every packet after it.
+
+    use super::*;
+    use crate::appearances::ItemInfo;
+    use crate::network::message::OutputMessage;
+
+    const PLAIN_ITEM: u16 = 100;
+    const STACKABLE_ITEM: u16 = 101;
+    const TIERED_ITEM: u16 = 102;
+
+    fn db() -> ItemDatabase {
+        ItemDatabase::from_items([
+            (PLAIN_ITEM, ItemInfo::default()),
+            (
+                STACKABLE_ITEM,
+                ItemInfo {
+                    stackable: true,
+                    ..Default::default()
+                },
+            ),
+            (
+                TIERED_ITEM,
+                ItemInfo {
+                    upgrade_class: 4,
+                    ..Default::default()
+                },
+            ),
+        ])
+    }
+
+    /// Build a payload from a compact list of fields.
+    enum F {
+        B(u8),
+        W(u16),
+        D(u32),
+        Q(u64),
+        S(&'static str),
+        /// n zero bytes
+        Z(usize),
+    }
+    use F::*;
+
+    fn payload(fields: &[F]) -> Vec<u8> {
+        let mut m = OutputMessage::new();
+        for f in fields {
+            match f {
+                B(v) => m.add_u8(*v),
+                W(v) => m.add_u16(*v),
+                D(v) => m.add_u32(*v),
+                Q(v) => m.add_bytes(&v.to_le_bytes()),
+                S(v) => m.add_string(v),
+                Z(n) => m.add_bytes(&vec![0; *n]),
+            }
+        }
+        m.into_bytes()
+    }
+
+    #[track_caller]
+    fn assert_skips(op: u8, fields: &[F]) {
+        let body = payload(fields);
+        let mut data = body.clone();
+        data.extend_from_slice(&[0xAB; 8]);
+        let mut msg = InputMessage::new(data);
+        assert!(
+            skip_server_opcode(op, &mut msg, &db()),
+            "0x{op:02X} rejected"
+        );
+        assert_eq!(msg.remaining(), 8, "0x{op:02X} desynchronised");
+    }
+
+    /// Everything `AddCreature` writes from the health percent on.
+    fn creature_tail(icons: u8, unknown: bool, ctype: u8) -> Vec<F> {
+        let mut f = vec![B(100), B(2)]; // health + direction
+        f.extend([W(128), Z(5), W(0)]); // outfit + no mount
+        f.extend([B(0), B(0), W(117)]); // light + speed
+        f.push(B(icons));
+        for _ in 0..icons {
+            f.extend([B(1), B(0), W(3), B(0)]);
+        }
+        f.push(B(0)); // second icon list
+        f.extend([B(0), B(0)]); // skull + shield
+        if unknown {
+            f.push(B(0)); // emblem
+        }
+        f.push(B(ctype));
+        match ctype {
+            0 => f.push(B(4)),           // vocation
+            3 => f.push(D(0x1000_0001)), // master
+            _ => {}
+        }
+        f.extend([B(0), B(0xFF), B(0), B(1)]); // bubble + mark + inspection + walkthrough
+        f
+    }
+
+    #[test]
+    fn creatures_match_crystal_layout() {
+        for ctype in 0..=5u8 {
+            for icons in 0..=3u8 {
+                // TILE_ADD_THING with a creature the client does not know yet
+                let mut f = vec![Z(6), W(0x61), D(0), D(0x5000_0001), B(ctype)];
+                if ctype == 3 {
+                    f.push(D(0x1000_0001));
+                }
+                f.push(S("Dragon Lord"));
+                f.extend(creature_tail(icons, true, ctype));
+                assert_skips(0x6A, &f);
+
+                // ... and one it already knows
+                let mut f = vec![Z(6), W(0x62), D(0x5000_0001)];
+                f.extend(creature_tail(icons, false, ctype));
+                assert_skips(0x6A, &f);
+            }
+        }
+    }
+
+    #[test]
+    fn creature_updates() {
+        assert_skips(0x8B, &[D(7), B(11), B(50)]);
+        assert_skips(0x8B, &[D(7), B(14), B(2), Z(10)]);
+        let mut f = vec![D(7), B(0), W(0x62), D(7)];
+        f.extend(creature_tail(1, false, 0));
+        assert_skips(0x8B, &f);
+        assert_skips(0x95, &[D(7), B(3), D(9)]);
+        assert_skips(0x95, &[D(7), B(4)]);
+    }
+
+    #[test]
+    fn exiva_restrictions_before_login_success() {
+        assert_skips(
+            0xCA,
+            &[
+                Z(6),
+                W(2),
+                S("Alice"),
+                S("Bob"),
+                W(0),
+                W(1),
+                S("Guild"),
+                W(0),
+            ],
+        );
+        assert_skips(0xCA, &[Z(6), W(0), W(0), W(0), W(0)]);
+    }
+
+    #[test]
+    fn fixed_size_packets() {
+        assert_skips(0x1B, &[]);
+        assert_skips(0x9A, &[]);
+        assert_skips(0x5C, &[W(3264), D(10), B(0)]);
+        assert_skips(0x5E, &[B(1), B(0), D(1), D(2), B(0)]);
+        assert_skips(0x84, &[Z(5), W(12)]);
+        assert_skips(0xA3, &[D(0), D(1)]);
+        assert_skips(0xC5, &[W(1)]);
+        assert_skips(0xDB, &[D(1), D(2)]);
+    }
+
+    #[test]
+    fn resource_balances() {
+        for t in [0x00, 0x01, 0x0A, 0x14, 0x46] {
+            assert_skips(0xEE, &[B(t), Q(1)]);
+        }
+        for t in [0x1E, 0x1F, 0x20, 0x21, 0x56, 0x57] {
+            assert_skips(0xEE, &[B(t), D(1)]);
+        }
+    }
+
+    #[test]
+    fn combat_effects_and_stances() {
+        assert_skips(
+            0x83,
+            &[
+                Z(5),
+                B(1),
+                B(1),
+                B(2),
+                W(100),
+                B(3),
+                W(12),
+                B(0),
+                B(4),
+                W(5),
+                Z(3),
+                B(6),
+                B(1),
+                W(2041),
+                B(7),
+                B(1),
+                B(1),
+                W(2042),
+                B(0),
+            ],
+        );
+        assert_skips(0xC1, &[B(0), B(3)]);
+        assert_skips(0xC1, &[B(1), B(1)]);
+        assert_skips(0xC1, &[B(2), B(2), W(10), W(11)]);
+        assert_skips(0xCC, &[B(0), D(1)]);
+        assert_skips(0xCC, &[B(1), D(1), B(2)]);
+        assert_skips(0xCC, &[B(2), D(1), B(2), S("Rat")]);
+    }
+
+    #[test]
+    fn containers_and_items() {
+        let mut open = vec![
+            B(0),
+            W(PLAIN_ITEM),
+            S("backpack"),
+            B(20),
+            B(0),
+            B(0),
+            B(1),
+            B(0),
+            W(2),
+            W(0),
+            B(2),
+            W(STACKABLE_ITEM),
+            B(100),
+            W(TIERED_ITEM),
+            B(1),
+        ];
+        open.extend([B(0), B(1), B(3), S("Potions"), B(1), B(0)]);
+        assert_skips(0x6E, &open);
+        assert_skips(0x71, &[B(0), W(3), W(STACKABLE_ITEM), B(99)]);
+        assert_skips(0x72, &[B(0), W(3), W(0)]);
+        assert_skips(0x72, &[B(0), W(3), W(STACKABLE_ITEM), B(5)]);
+        assert_skips(0x7B, &[W(1), W(STACKABLE_ITEM), W(100)]);
+        assert_skips(
+            0x94,
+            &[W(2), W(PLAIN_ITEM), W(1), W(TIERED_ITEM), B(2), W(1)],
+        );
+        assert_skips(0xCF, &[W(STACKABLE_ITEM), B(3), S("gold coin")]);
+        assert_skips(
+            0x5D,
+            &[
+                B(1),
+                B(4),
+                W(TIERED_ITEM),
+                B(0),
+                B(2),
+                B(0),
+                B(1),
+                S("Powerful Void"),
+                W(1),
+                D(72000),
+                B(1),
+            ],
+        );
+        assert_skips(
+            0x96,
+            &[D(1), W(PLAIN_ITEM), W(100), S("text"), S("me"), B(0), S("")],
+        );
+    }
+
+    #[test]
+    fn dialogs_channels_and_cyclopedia() {
+        assert_skips(0x1C, &[B(0), B(0), B(0)]);
+        assert_skips(
+            0x1C,
+            &[
+                B(0),
+                B(1),
+                D(0x8000_0001),
+                B(2),
+                B(0),
+                S("hi"),
+                B(1),
+                S("bye"),
+            ],
+        );
+        assert_skips(0x60, &[W(2), Z(14)]);
+        assert_skips(0x81, &[D(1), S("text"), S("author")]);
+        assert_skips(0xAE, &[S("x")]);
+        assert_skips(0xB2, &[W(10), S("ch"), W(1), S("me"), W(0)]);
+        assert_skips(0xED, &[B(1), S("error")]);
+        assert_skips(0xF3, &[W(1), S("me"), B(0)]);
+        assert_skips(0xB1, &[B(1)]);
+        assert_skips(0xBA, &[W(2), W(1), W(2)]);
+        assert_skips(0xBB, &[W(1), B(0), B(0), B(2), Z(6)]);
+        assert_skips(0xC4, &[W(1), D(5), B(1), Z(2), B(1), Z(5)]);
+        assert_skips(
+            0xD6,
+            &[
+                S("Dragons"),
+                W(2),
+                W(34),
+                B(0),
+                B(0),
+                W(0),
+                W(39),
+                B(0),
+                B(2),
+                Z(2),
+                W(0),
+                W(0),
+            ],
+        );
+        assert_skips(
+            0xD8,
+            &[
+                Q(1),
+                B(2),
+                B(0),
+                B(0),
+                B(0),
+                B(1),
+                B(1),
+                B(1),
+                W(34),
+                D(100),
+                B(2),
+                W(2),
+                W(34),
+                B(0),
+                B(0),
+                W(39),
+                B(0),
+                B(1),
+                B(2),
+            ],
+        );
+        assert_skips(0xDD, &[B(0), Z(5), B(1), S("mark")]);
+        assert_skips(0xDD, &[B(1), W(1), Z(4), W(2), Z(4), W(1), Z(2)]);
+        assert_skips(0xDD, &[B(9), Q(1), B(2), Z(22)]);
+        assert_skips(0xDD, &[B(10), W(3)]);
+    }
+
+    #[test]
+    fn banners() {
+        assert_skips(0x75, &[B(1), B(2)]);
+        assert_skips(0x75, &[B(2), S("Achievement")]);
+        assert_skips(0x75, &[B(4), W(100)]);
+        assert_skips(0x75, &[B(5), B(1), W(80)]);
+        assert_skips(0x75, &[B(9), W(1), S("Mount"), B(0)]);
+        assert_skips(0x75, &[B(10), W(1), S("Sword")]);
+        assert_skips(0x75, &[B(13), D(1)]);
+        assert_skips(0x75, &[B(14), W(1), D(1)]);
+    }
+
+    #[test]
+    fn truncated_packets_are_rejected_without_panicking() {
+        for op in 0..=0xFFu8 {
+            for len in 0..12 {
+                let mut msg = InputMessage::new(vec![0xFF; len]);
+                skip_server_opcode(op, &mut msg, &db());
+            }
+        }
+    }
 }

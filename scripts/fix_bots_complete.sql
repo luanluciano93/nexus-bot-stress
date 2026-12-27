@@ -2,7 +2,7 @@
 -- fix_bots_complete.sql — Corrigir skills, level, items e distribuir bots
 -- ============================================================================
 -- IMPORTANTE: Rodar com bots DESLOGADOS (parar o stress bot antes)
--- Executar: sudo mysql canary < fix_bots_complete.sql
+-- Executar: sudo mysql crystalserver < fix_bots_complete.sql
 -- ============================================================================
 
 -- === 1. SKILLS (o mais crítico — sem skills, dano é zero) ===
@@ -61,7 +61,7 @@ DELETE pi FROM player_items pi
 INNER JOIN players p ON pi.player_id = p.id
 WHERE p.name LIKE 'StressBot %';
 
--- IDs dos itens (Falcon Source / Canary)
+-- IDs dos itens (Crystal Server)
 SET @HELMET_ID   = 3387;   -- Demon Helmet
 SET @ARMOR_ID    = 3366;   -- Magic Plate Armor
 SET @WEAPON_ID   = 16161;  -- Crystalline Axe (slot 5, right hand)
@@ -72,31 +72,31 @@ SET @BACKPACK_ID = 2854;   -- Backpack
 SET @HP_POTION   = 23375;  -- Supreme Health Potion
 SET @MANA_POTION = 237;    -- Strong Mana Potion
 
--- Equipment slots (pid=0)
+-- Equipment: pid = slot, sid unico por jogador (ver equip_bots.sql)
 INSERT INTO player_items (player_id, pid, sid, itemtype, count, attributes)
-SELECT p.id, 0, 1, @HELMET_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
+SELECT p.id, 1, 101, @HELMET_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
 UNION ALL
-SELECT p.id, 0, 3, @BACKPACK_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
+SELECT p.id, 3, 103, @BACKPACK_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
 UNION ALL
-SELECT p.id, 0, 4, @ARMOR_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
+SELECT p.id, 4, 104, @ARMOR_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
 UNION ALL
-SELECT p.id, 0, 5, @WEAPON_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
+SELECT p.id, 5, 105, @WEAPON_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
 UNION ALL
-SELECT p.id, 0, 6, @SHIELD_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
+SELECT p.id, 6, 106, @SHIELD_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
 UNION ALL
-SELECT p.id, 0, 7, @LEGS_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
+SELECT p.id, 7, 107, @LEGS_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
 UNION ALL
-SELECT p.id, 0, 8, @BOOTS_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %';
+SELECT p.id, 8, 108, @BOOTS_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %';
 
--- Sub-backpacks dentro do main backpack (pid=3)
+-- Sub-backpacks dentro do main backpack (sid=103)
 INSERT INTO player_items (player_id, pid, sid, itemtype, count, attributes)
-SELECT p.id, 3, 0, @BACKPACK_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'
+SELECT p.id, 103, 200, @BACKPACK_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'  -- HP sub-bp
 UNION ALL
-SELECT p.id, 3, 1, @BACKPACK_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %';
+SELECT p.id, 103, 300, @BACKPACK_ID, 1, '' FROM players p WHERE p.name LIKE 'StressBot %'; -- Mana sub-bp
 
--- Supreme Health Potions: 20 stacks x 100 no sub-backpack 0 (pid=30)
+-- Supreme Health Potions: 20 stacks x 100 no sub-backpack de HP
 INSERT INTO player_items (player_id, pid, sid, itemtype, count, attributes)
-SELECT p.id, 30, n.num, @HP_POTION, 100, ''
+SELECT p.id, 200, 201 + n.num, @HP_POTION, 100, ''
 FROM players p
 CROSS JOIN (
     SELECT 0 AS num UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4
@@ -106,9 +106,9 @@ CROSS JOIN (
 ) n
 WHERE p.name LIKE 'StressBot %';
 
--- Strong Mana Potions: 20 stacks x 100 no sub-backpack 1 (pid=31)
+-- Strong Mana Potions: 20 stacks x 100 no sub-backpack de mana
 INSERT INTO player_items (player_id, pid, sid, itemtype, count, attributes)
-SELECT p.id, 31, n.num, @MANA_POTION, 100, ''
+SELECT p.id, 300, 301 + n.num, @MANA_POTION, 100, ''
 FROM players p
 CROSS JOIN (
     SELECT 0 AS num UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4
@@ -118,11 +118,14 @@ CROSS JOIN (
 ) n
 WHERE p.name LIKE 'StressBot %';
 
--- === 4. DISTRIBUIR NOS MAPAS CUSTOM ===
--- VALIDADO 2026-04-12: apenas (2110,49,z5) foi confirmado como spawn funcional.
--- Outras coordenadas z5/z6/z7 da Easy e Challenge são rejeitadas pelo Falcon
--- (ground tile ausente no OTBM). Solução: todos os bots na mesma coordenada
--- validada — o explorer+walk os espalha naturalmente pelo mapa.
+-- === 4. DISTRIBUIR NO MAPA CUSTOM ===
+-- ATENCAO: (2110,49,z5) e do mapa custom "Holy Baiak" e NAO existe nos mapas que
+-- acompanham o Crystal Server. Com os mapas padrao, remova este UPDATE e rode
+-- distribute_bots_random.sh (data-crystal) ou distribute_bots_global.sh (data-global).
+--
+-- No Holy Baiak (validado em 2026-04-12) as outras coordenadas z5/z6/z7 da Easy e
+-- Challenge sao rejeitadas pelo servidor (ground tile ausente no OTBM), entao todos
+-- os bots vao para a mesma coordenada — o explorer+walk os espalha pelo mapa.
 UPDATE players SET posx = 2110, posy = 49, posz = 5
 WHERE name LIKE 'StressBot %';
 
@@ -133,11 +136,11 @@ SELECT name, level, vocation, skill_axe, skill_shielding, maglevel,
 FROM players WHERE name LIKE 'StressBot %' ORDER BY id LIMIT 5;
 
 SELECT '=== EQUIPMENT ===' AS info;
-SELECT p.name, pi.sid AS slot, pi.itemtype, pi.count
+SELECT p.name, pi.pid AS slot, pi.itemtype, pi.count
 FROM player_items pi
 JOIN players p ON pi.player_id = p.id
-WHERE p.name = 'StressBot 1' AND pi.pid = 0
-ORDER BY pi.sid;
+WHERE p.name = 'StressBot 1' AND pi.pid <= 11
+ORDER BY pi.pid;
 
 SELECT '=== POTIONS ===' AS info;
 SELECT p.name,

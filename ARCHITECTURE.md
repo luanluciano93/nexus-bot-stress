@@ -79,7 +79,7 @@ main.rs
 | **Combat** | `heal_spell`, `attack_spell`, `spell_text`, `heal_threshold`, `fight_mode`, `chase_range` | exura ico, exori min, exori mas, 80%, 1(offensive), 12 |
 | **Potions** | `health_potion_id`, `mana_potion_id`, `potion_hp/mana_threshold`, `potion_cooldown_ms` | 23375, 237, 50%, 40%, 1000 |
 | **Exploration** | `explore_walk_interval_ms`, `walk_confirm_timeout_ms` | 500, 600 |
-| **Protocol** | `protocol_version`, `client_version`, `client_version_string` | 1523, 1523, "15.23" |
+| **Protocol** | `protocol_version`, `client_version`, `client_version_string` | 1530, 1530, "15.30" |
 | **Shared atlas** | `shared_atlas`, `shared_atlas_stair_radius` | true, 60 |
 | **Outros** | `duration`, `no_tui`, `reconnect`, `dashboard_interval_ms`, `appearances_dat` | 0, false, true, 1000 |
 
@@ -126,7 +126,7 @@ main.rs
   - `update_position(x, y, z)` — set + marca `position_known`
   - `spawn_x/y/z` (valores de spawn, não-atômicos)
 - **Walk cancel:** `walk_cancelled` (AtomicBool) — setado no handler 0xB5, filtrado nos Wait handlers
-- **Speed:** `speed` (AtomicU16), `speed_coefficients` (Mutex<(f64,f64,f64)>) — Canary formula
+- **Speed:** `speed` (AtomicU16), `speed_coefficients` (Mutex<(f64,f64,f64)>) — Crystal formula
 - **Combat:** `current_attack_target`, `last_follow_target` (AtomicU32), `last_attack/damage` (Mutex<Instant>), `is_chasing`
 - **Exploration:** `exploration` (Mutex<ExplorationMap>), `local_map` (Mutex<LocalMap>), `move_confirmed` (Notify), `pending_walk_dir`
 - **Creature Tracking:** `creature_positions` (Mutex<HashMap<u32, Position>>)
@@ -159,7 +159,7 @@ main.rs
 - Prioridade: heal > combat > explore (combat não bloqueia explore se creature inalcançável)
 - Combat: adjacent→attack+spell, reachable→follow+attack, unreachable→blacklist+fallthrough
 - `unreachable_creatures: HashSet<u32>` — creatures sem A* path, limpa quando bot se move
-- Walk timing dinâmico baseado em speed (fórmula Canary)
+- Walk timing dinâmico baseado em speed (fórmula Crystal)
 - Floor change (0xBE/0xBF): parseia map tiles inline (mesmo formato 0x64)
 
 **Explorer:**
@@ -172,7 +172,7 @@ main.rs
 - `read_network_double()`: precision (u8) + scaled_value (u32) → f64
 - `send_packet()`: build OutputMessage → XTEA encrypt → add sequence header → TCP write
 - `send_walk()`, `send_attack()`, `send_spell()`, `send_heal()`, `use_potion()`
-- `use_rune_on_creature(rune_id, target_id, ...)`: 0x84 USE_ON_CREATURE com `fromPos=(0xFFFF,0,0)` (search inventory) + `creatureId=target`. Mesma wire format de `use_potion_on_self` mas mira o monstro em vez de self. Exercita `Spells::getRuneSpellByName` no Falcon.
+- `use_rune_on_creature(rune_id, target_id, ...)`: 0x84 USE_ON_CREATURE com `fromPos=(0xFFFF,0,0)` (search inventory) + `creatureId=target`. Mesma wire format de `use_potion_on_self` mas mira o monstro em vez de self. Exercita `Spells::getRuneSpellByName` no Crystal Server.
 
 **Pools randomizados (top of file):**
 - `CHAT_POOL_NONSPELL` (35 strings) — mensagens curtas tipo "ok"/"tks"/"vamos"/"kkk" cujo primeiro caractere não tem spell. Bucket-not-found O(1) no first-char index.
@@ -260,7 +260,7 @@ main.rs
 
 **Integração com TileAtlas:** `Explorer::tick` recebe `tile_atlas: Option<&TileAtlas>` e `atlas_stair_radius: u16`. O atlas é opt-out via `--shared-atlas=false`; quando desabilitado as chamadas ficam no-op e o explorer recai no comportamento antigo per-bot.
 
-**Fórmula de velocidade (Canary):**
+**Fórmula de velocidade (Crystal Server):**
 ```
 calculatedSpeed = speedA * ln(characterSpeed/2 + speedB) + speedC
 stepDuration = ceil(1000 * groundSpeed / calculatedSpeed / 50) * 50
@@ -271,7 +271,7 @@ Default: speedA=857.36, speedB=261.29, speedC=-4795.01 → ~550ms para speed=117
 
 ### `protocol.rs` (~250 linhas)
 
-**Propósito:** Skip table para ~135 opcodes do servidor Tibia 15.23.
+**Propósito:** Skip table para ~135 opcodes do Crystal Server (Tibia 15.30), conforme o `protocolgame.cpp` dele. Os testes do módulo montam os pacotes campo a campo.
 
 **Função principal:** `skip_opcode(opcode, msg, item_db) → Result<()>`
 
@@ -281,7 +281,7 @@ Default: speedA=857.36, speedB=261.29, speedC=-4795.01 → ~550ms para speed=117
 |------|----------|-----------|
 | **Fixed 0 bytes** | 0x0A, 0x0F, 0x1D, 0x7C, 0x89 | Nada a fazer |
 | **Fixed N bytes** | 0x18(5), 0x28(6), 0x8F(10) | `msg.skip(N)` |
-| **String** | 0x11, 0x14, 0xAD, 0xB0, 0xED | Lê `u16 len` + skip `len` |
+| **String** | 0x11, 0x14, 0xAD, 0xAE, 0xB0 | Lê `u16 len` + skip `len` |
 | **Creature outfit** | 0x8E | Lê creature_id + outfit complexo (mount, familiar, podium) |
 | **Count+loop** | 0x0B(32xu8), 0xAB(channels), 0xBD(cooldowns) | Lê count, itera |
 | **Tile data** | 0x69, 0x6A-0x6C | Parse via `ItemDatabase` para walkability |
@@ -290,15 +290,16 @@ Default: speedA=857.36, speedB=261.29, speedC=-4795.01 → ~550ms para speed=117
 **Opcodes complexos notáveis:**
 - `0x8E` (creature outfit): creature_id + looktype + head/body/legs/feet/addons + mount + familiar + podium flags
 - `0x29` (supply stash): u16 count × (u16 + u32 + u16)
-- `0x1C` (NPC): name + u8 count × (string + u8)
-- `0x5D` (imbuements): nested count+loop com slots
+- `0x1C` (NPC): u8 + u8 conversationId; se ≠ 0, u32 npcId + u8 count × (u8 + string)
+- `0x5D` (imbuements): u8 count × (slot + item + slots × imbuement opcional)
+- `0xCA` (exiva): 6× u8 + 4 listas de nomes. O Crystal pode mandar antes do `0x17`, então precisa ser pulado certo para não perder o `player_id`
 - `0xC0` (loot containers): u8 count × (u16 + data)
 
 ---
 
 ### `appearances.rs` (131 linhas)
 
-**Propósito:** Parser do `appearances.dat` (protobuf) — metadados de items/tiles do Tibia 15.23.
+**Propósito:** Parser do `appearances.dat` (protobuf) — metadados de items/tiles do Tibia 15.30.
 
 **Struct:** `ItemInfo` — Flags por item:
 - **Walkability:** `block_solid` (unpass), `block_path` (avoid)
@@ -310,9 +311,9 @@ Default: speedA=857.36, speedB=261.29, speedC=-4795.01 → ~550ms para speed=117
 - `get(id) → Option<&ItemInfo>`, `contains(id)`, `len()`
 
 **Constantes hardcoded:**
-- `FLOORCHANGE_DOWN`: ~180 item IDs que causam descida (holes, ramps, etc.)
-- `FLOORCHANGE_UP`: ~250 item IDs que causam subida (escadas, ladders, etc.)
-- Extraídos do Falcon Source (winter-update-2025)
+- `FLOORCHANGE_DOWN`: 204 item IDs que causam descida (holes, ramps, etc.)
+- `FLOORCHANGE_UP`: 298 item IDs que causam subida (escadas, ladders, etc.)
+- Extraídos do `data/items/items.xml` do Crystal Server
 
 **Uso:** Chamado durante parsing de tiles em `map.rs` para determinar walkability e floor changes.
 
@@ -362,7 +363,7 @@ return (b << 16) | a
 **Propósito:** RSA 1024-bit para login no servidor de jogo.
 
 **Constantes:**
-- `CANARY_RSA_P`, `CANARY_RSA_Q` — Primos hardcoded do OpenTibia/Canary
+- `CRYSTAL_RSA_P`, `CRYSTAL_RSA_Q` — Primos hardcoded do OpenTibia/Crystal Server
 - `RSA_EXPONENT = 65537` (0x10001)
 
 **Struct:** `RsaEncryptor` — `{n: BigUint, e: BigUint}`
@@ -425,14 +426,16 @@ Equipa bots com gear de Knight level 1000:
 - 2 sub-backpacks (HP potions, Mana potions)
 - 2000 Supreme Health Potions (20 stacks × 100)
 - 2000 Strong Mana Potions (20 stacks × 100)
+- Formato de `player_items` do Crystal Server: `pid` = slot do equipamento, ou o `sid` do container pai; `sid` único por jogador e > 100
 
 ### `distribute_bots.sql`
 Distribui bots em 5 zonas de caça × 5 spawn points = 25 pontos:
 - Easy (Minotaurs Z5-7), Medium (Poison Spider Z7), Hard (Burster Spectre Z7), Challenge (Branchy Crawler Z5), Exclusive (Dragon Lord Z10)
 - Round-robin com MOD
+- As coordenadas são do mapa custom Holy Baiak e não existem nos mapas do Crystal Server; com eles, use `distribute_bots_random.sh` (`data-crystal`) ou `distribute_bots_global.sh` (`data-global`)
 
 ### `setup_potions.sql`
-Setup adicional de potions (procedimentos alternativos/complementares).
+Repõe as potions sem mexer no equipamento (apaga tudo que está dentro de containers, runas inclusive).
 
 ### `setup_runes.sql`
-Cria sub-backpack adicional em `pid=32` (slot 2 do main bp em pid=3) com 20×100 runas (default sd id=3155). Idempotente — apaga `pid=32` antes de re-inserir. Pré-requisito para usar `--enable-rune-use`. Override `@RUNE_ID` no topo para testar outras runas (uh=3198, hmm=3198, gfb=3174, avalanche=3175).
+Cria sub-backpack adicional (`sid=400`, dentro do main bp) com 20×100 runas (default sd id=3155). Idempotente — apaga a anterior antes de re-inserir. Pré-requisito para usar `--enable-rune-use`. Override `@RUNE_ID` no topo para testar outras runas (uh=3160, hmm=3198, gfb=3191, avalanche=3161).

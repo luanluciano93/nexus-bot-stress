@@ -4,26 +4,26 @@ PERF=perf
 OUT=${PROJECTS_ROOT:-$HOME/projects}/nexus-bot-stress/dashboard/deep_profile_024925
 
 echo "========================================"
-echo "  FALCON DEEP PROFILE REPORT"
+echo "  CRYSTAL DEEP PROFILE REPORT"
 echo "========================================"
 echo ""
 echo "=== TOP 30 FLAT FUNCTIONS (28312 samples, 997Hz, 90s, 200 bots) ==="
-$PERF report -g none --stdio -i $OUT/falcon.data 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/flat_top.txt
+$PERF report -g none --stdio -i $OUT/crystal.data 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/flat_top.txt
 head -30 $OUT/flat_top.txt
 
 echo ""
 echo "=== PER-THREAD CPU DISTRIBUTION ==="
-$PERF report --stdio -i $OUT/falcon.data --sort=comm,overhead 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/per_thread.txt
+$PERF report --stdio -i $OUT/crystal.data --sort=comm,overhead 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/per_thread.txt
 head -20 $OUT/per_thread.txt
 
 echo ""
 echo "=== PER-DSO (where CPU goes) ==="
-$PERF report --stdio -i $OUT/falcon.data --sort=dso 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/per_dso.txt
+$PERF report --stdio -i $OUT/crystal.data --sort=dso 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/per_dso.txt
 head -15 $OUT/per_dso.txt
 
 echo ""
-echo "=== USER-SPACE ONLY (canary binary, exclude kernel) ==="
-$PERF report --stdio -i $OUT/falcon.data --dsos=canary -g none 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/user_only.txt
+echo "=== USER-SPACE ONLY (crystalserver binary, exclude kernel) ==="
+$PERF report --stdio -i $OUT/crystal.data --dsos=crystalserver -g none 2>/dev/null | awk '/^[ ]+[0-9]/ && !/^#/' > $OUT/user_only.txt
 head -40 $OUT/user_only.txt
 
 echo ""

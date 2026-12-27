@@ -9,7 +9,7 @@
 
 [Português](README.md) | **English**
 
-High-performance load tester for [Canary/OpenTibiaBR](https://github.com/opentibiabr/canary) servers (Tibia protocol 15.23), written in Rust + tokio. Thousands of lightweight bots authenticate over HTTP, connect over TCP, complete the encrypted handshake (RSA + XTEA) and play the game with configurable behaviors, so you can find out how your server behaves under real player load before your players do.
+High-performance load tester for [Crystal Server](https://github.com/zimbadev/crystalserver) (Tibia protocol 15.30), written in Rust + tokio. Thousands of lightweight bots authenticate over HTTP, connect over TCP, complete the encrypted handshake (RSA + XTEA) and play the game with configurable behaviors, so you can find out how your server behaves under real player load before your players do.
 
 > ⚠️ **Responsible use:** this tool generates real load (thousands of connections). Only run it against servers you operate or have explicit permission to test. Running it against third-party servers without permission may constitute a denial-of-service attack.
 
@@ -43,8 +43,8 @@ Mount the folder holding your `appearances.dat` at `/data`. `-it` is needed for 
 
 ### Requirements
 
-- `appearances.dat` from a Tibia 15.23 client — **not distributed here** (proprietary client file). Copy it from your client (`<client>/assets/appearances-*.dat`) to `data/appearances.dat`
-- A running Canary/OpenTibiaBR server and an HTTP login endpoint (your AAC or a local stub)
+- `appearances.dat` for Tibia 15.30 — **not distributed here** (proprietary client file). Copy `data/items/appearances.dat` from your Crystal Server folder, or `<client>/assets/appearances-*.dat` from a 15.30 client, to `data/appearances.dat`
+- A running Crystal Server (protocol 15.30 — it rejects any other client version) and an HTTP login endpoint (your AAC or a local stub)
 - Bot accounts created in the server database (see [SETUP.md](SETUP.md), in Portuguese, and the SQL files in `scripts/`)
 - To build from source: Rust 1.95+ ([rustup](https://rustup.rs)) and `protoc` (`sudo apt install protobuf-compiler`)
 
