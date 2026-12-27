@@ -74,7 +74,7 @@ main.rs
 |-------|-------------------|----------|
 | **Servidor** | `bot_count`, `host`, `game_port`, `login_url`, `email_domain`, `password` | 1000, 127.0.0.1, 7172 |
 | **Timing Launch** | `login_delay_ms`, `burst_size`, `burst_pause_ms` | 15, 20, 300 |
-| **Timing Actions** | `walk_interval_ms`, `spell_interval_ms`, `attack_scan_interval_ms`, `heal_interval_ms` | 2500, 8000, 1500, 2000 |
+| **Timing Actions** | `walk_interval_ms`, `spell_interval_ms`, `attack_scan_interval_ms`, `attack_resend_ms`, `heal_interval_ms` | 2500, 8000, 1500, 1000, 2000 |
 | **Behaviors** | `enable_walk/chat/spell/attack/chase/heal/potions/explore` | walk=off, chat=off, resto=on |
 | **Combat** | `heal_spell`, `attack_spell`, `spell_text`, `heal_threshold`, `fight_mode`, `chase_range` | exura ico, exori min, exori mas, 80%, 1(offensive), 12 |
 | **Potions** | `health_potion_id`, `mana_potion_id`, `potion_hp/mana_threshold`, `potion_cooldown_ms` | 23375, 237, 50%, 40%, 1000 |
@@ -158,6 +158,7 @@ main.rs
 - Grace period: 5s após `in_world` antes de ações
 - Prioridade: heal > combat > explore (combat não bloqueia explore se creature inalcançável)
 - Combat: adjacent→attack+spell, reachable→follow+attack, unreachable→blacklist+fallthrough
+- `CombatPacer`: o combate avalia a cada 100 ms (`COMBAT_TICK`), mas só envia 0xA1 quando o alvo muda ou após `--attack-resend-ms`, e só envia o passo de chase quando o bot andou, a direção mudou ou o servidor não confirmou em `--walk-confirm-timeout-ms`. Mantém o bot abaixo do `maxPacketsPerSecond` (25) do Crystal
 - `unreachable_creatures: HashSet<u32>` — creatures sem A* path, limpa quando bot se move
 - Walk timing dinâmico baseado em speed (fórmula Crystal)
 - Floor change (0xBE/0xBF): parseia map tiles inline (mesmo formato 0x64)

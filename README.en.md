@@ -99,6 +99,7 @@ Run `nexus-bot-stress --help` for all 45+ flags. The full flag reference (accoun
 | `--login-delay-ms` / `--burst-size` / `--burst-pause-ms` | 15 / 20 / 300 | Login ramp-up |
 | `--enable-walk` / `--enable-attack` / `--enable-spell` | false / true / true | Main behaviors |
 | `--enable-chat` / `--enable-rune-use` / `--enable-buffs` | false | Extra behaviors |
+| `--attack-resend-ms` | 1000 | How often the attack packet is resent for an unchanged target (`0` = every combat pass, ~100 ms) |
 | `--spectators` / `--spectate-tile` | 0 / "" | Spectator-convergence mode |
 | `--no-tui` / `--duration` | false / 0 | Headless mode / run time in seconds |
 

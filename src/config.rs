@@ -75,6 +75,12 @@ pub struct BotConfig {
     #[arg(long, default_value_t = 1500)]
     pub attack_scan_interval_ms: u64,
 
+    /// Resend the attack packet (0xA1) for an unchanged target every N ms. A new
+    /// target is always attacked right away. 0 = resend on every combat pass
+    /// (~100ms), for heavier load; raise the server's `maxPacketsPerSecond` first.
+    #[arg(long, default_value_t = 1000)]
+    pub attack_resend_ms: u64,
+
     /// Spell text to cast (default: exori mas — Knight groundshaker, area attack)
     #[arg(long, default_value = "exori mas")]
     pub spell_text: String,
@@ -174,7 +180,7 @@ pub struct BotConfig {
     #[arg(long, default_value_t = 500)]
     pub explore_walk_interval_ms: u64,
 
-    /// Timeout to confirm walk succeeded (ms). If exceeded, direction marked blocked.
+    /// How long (ms) a chase step may stay unconfirmed before the bot sends it again.
     #[arg(long, default_value_t = 600)]
     pub walk_confirm_timeout_ms: u64,
 

@@ -219,6 +219,7 @@ Detalhes técnicos em [ARCHITECTURE.md](ARCHITECTURE.md). Protocolo, convençõe
 | `--walk-interval-ms` | 2500 | Intervalo de walk (fallback) |
 | `--spell-interval-ms` | 8000 | Intervalo de cast de spell |
 | `--attack-scan-interval-ms` | 1500 | Intervalo de scan de ataque |
+| `--attack-resend-ms` | 1000 | Reenvio do ataque (0xA1) com o alvo inalterado. Alvo novo é atacado na hora. `0` = a cada passada de combate (~100 ms) |
 | `--heal-interval-ms` | 2000 | Intervalo de check de heal |
 
 ### Combate
