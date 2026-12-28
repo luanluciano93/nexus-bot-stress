@@ -34,7 +34,7 @@ main.rs
        │    ├─ spell_check   (area/single spell cast)
        │    └─ explore_check (explorer.rs state machine → walk)
        │
-       ├─ Task: ping_loop   (0x1D keepalive, RTT measurement)
+       ├─ Task: ping_loop   (0x1E keepalive, 0x1D para medir RTT)
        └─ Task: chat_loop   (opcional, mensagens periódicas)
 ```
 
@@ -150,7 +150,7 @@ main.rs
 
 **Message Parser (`process_payload()`):**
 - Itera opcodes no payload decriptado
-- Opcodes processados diretamente: 0x17 (login), 0x1E (ping → 0x1D pong + RTT), 0xA0 (stats), 0xB4 (text messages — dano), 0x64 (map full), 0x65-0x68 (map scroll + `move_confirmed.notify_one()` after parse), 0x6A (creature add → tracking), 0x6D (creature move → position update), 0xB5 (walk cancel → sets `walk_cancelled` flag, increments `blocked_walks`), 0xBE/0xBF (floor change)
+- Opcodes processados diretamente: 0x17 (login), 0x1E (eco do nosso 0x1D → RTT), 0xA0 (stats), 0xB4 (text messages — dano), 0x64 (map full), 0x65-0x68 (map scroll + `move_confirmed.notify_one()` after parse), 0x6A (creature add → tracking), 0x6D (creature move → position update), 0xB5 (walk cancel → sets `walk_cancelled` flag, increments `blocked_walks`), 0xBE/0xBF (floor change)
 - Walk cancel filtering: Both Wait handlers (step ACK and general) check `walk_cancelled` flag to avoid treating server-cancelled walks as timeouts
 - Demais: delegados a `protocol::skip_opcode()` via skip table
 

@@ -67,6 +67,41 @@ docker run --rm -it --network host   -v "$PWD/data:/data"   ghcr.io/luanluciano9
 
 Para compilar a imagem a partir do código: `docker build -t nexus-bot-stress .`
 
+### Docker Compose
+
+O [`docker-compose.yml`](docker-compose.yml) faz o setup inteiro: cria as contas e os personagens, equipa, distribui os bots no mapa, sobe um login HTTP mínimo e roda o teste. Funciona no Windows, Linux e macOS sem instalar Rust, e usa o `appearances.dat` da própria pasta do Crystal Server.
+
+1. Suba o Crystal Server pelo compose dele (na primeira vez ele compila, e demora):
+
+   ```bash
+   cd ../crystalserver/docker
+   cp .env.dist .env
+   docker compose up -d database server
+   ```
+
+2. Na pasta deste repo (o setup espera o banco e o servidor ficarem prontos):
+
+   ```bash
+   docker compose build
+   docker compose run --rm bot
+   docker compose down
+   ```
+
+O padrão são 5 bots por 2 minutos, no mapa `data-global`, com o Crystal clonado em `../crystalserver`. Para mudar, copie `.env.example` para `.env`:
+
+| Variável | Default | Uso |
+|----------|---------|-----|
+| `CRYSTAL_DIR` | `../crystalserver` | Pasta do repositório do Crystal Server |
+| `BOT_COUNT` / `BOT_DURATION` | `5` / `120` | Quantidade de bots e duração em segundos |
+| `BOT_MAP` | `global` | Onde os bots nascem: `global`, `crystal`, `baiak` ou `temple`. Precisa bater com o mapa do servidor |
+| `BOT_ARGS` | `--no-tui --enable-walk --enable-attack --enable-spell --login-delay-ms 600 --burst-size 1 --burst-pause-ms 0` | Flags do bot. Tire o `--no-tui` para ver o dashboard. Mantenha mais de 500 ms entre logins: o Crystal bloqueia por 3 s o IP que conecta mais rápido |
+| `LOGIN_URL` | login mínimo do compose | Endpoint do seu login server ou AAC, se quiser testá-lo também |
+| `CRYSTAL_NETWORK`, `SERVER_HOST`, `DB_HOST` | rede do compose do Crystal | Para servidor fora do Docker; exemplos no `.env.example` |
+
+O setup roda a cada execução e só altera contas `NNNN@stressbot.com` e personagens `StressBot N`: nível, itens e posição voltam ao inicial. Use apenas em servidor de teste.
+
+Se o log do servidor mostrar `exceeding packet per second limit`, aumente o `maxPacketsPerSecond` (padrão 25) no `config.lua` do Crystal e reinicie o servidor: um bot perseguindo monstros chega perto desse limite.
+
 ### Build a partir do código
 
 ```bash
@@ -126,6 +161,8 @@ src/
   circuit_breaker.rs   Falhas em cascata
   crypto/              Adler-32, RSA 1024-bit, XTEA 32 rounds
   network/             OutputMessage/InputMessage (little-endian)
+docker-compose.yml     Setup do banco + login mínimo + bot
+docker/                setup.sh e login-stub.py usados pelo compose
 scripts/
   *.sql                Setup de accounts/equip/distribuição no DB do datapack
   *.sh                 Profiling perf/flamegraph do Crystal Server sob carga
@@ -308,6 +345,7 @@ Os scripts em `scripts/` (setup de DB, distribuição de bots, profiling) podem 
 | `SERVER_SRC` | `$HOME/projects/crystalserver` | Código-fonte do Crystal Server (scripts de profiling) |
 | `DATAPACK_DIR` | `$HOME/projects/crystalserver` | Pasta que contém os datapacks (`data-crystal` / `data-global`) |
 | `DB_USER` / `DB_PASS` / `DB_NAME` | `crystalserver` | Credenciais e banco do MySQL local (os mesmos valores do `docker/.env.dist` do Crystal; o `config.lua.dist` usa `root` / `root`) |
+| `DB_HOST` / `DB_PORT` | socket local / `3306` | Banco remoto ou em container (`distribute_bots_random.sh` e `distribute_bots_global.sh`) |
 | `LOGIN_PROC` | `login` | Nome do processo do login server (`server_profile.sh`) |
 
 ## Roadmap

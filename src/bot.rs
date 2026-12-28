@@ -1157,8 +1157,8 @@ impl TibiaBot {
         xtea_key: &[u32; 4],
         client_seq: &Arc<AtomicU32>,
     ) {
-        // Ping handling: proactive ping_loop sends 0x1D every 10 seconds.
-        // The structured parser below also handles 0x1E if it reaches it.
+        // Ping handling: proactive ping_loop sends 0x1D + 0x1E every 4 seconds.
+        // The structured parser below takes the 0x1E echo as the RTT sample.
 
         // Heuristic 0x64 scanner: runs when position is unknown (initial login).
         // Needed because the first payload contains many opcodes (0xEE, 0xE8, etc.)
@@ -1393,8 +1393,9 @@ impl TibiaBot {
                     continue; // Fully parsed — structured parser continues to 0x64
                 }
 
-                // SERVER_PING (0x1E): server requests ping, respond with CLIENT_PINGBACK (0x1D)
-                // Also measure RTT: time since our last proactive ping
+                // SERVER_PINGBACK (0x1E): the server's echo of our 0x1D, closes the RTT sample.
+                // Never answer it: Crystal echoes every 0x1D with another 0x1E, so a reply
+                // starts an endless ping-pong (~100 packets/s) that trips maxPacketsPerSecond.
                 0x1E => {
                     // Measure RTT if we have a pending ping timestamp
                     if let Ok(mut sent) = self.state.ping_sent_at.lock() {
@@ -1403,10 +1404,6 @@ impl TibiaBot {
                             self.metrics.record_srt(rtt_us);
                         }
                     }
-                    let _ = self
-                        .send_game_packet(writer, xtea_key, client_seq, &[0x1D])
-                        .await;
-                    self.metrics.inc_pingbacks();
                     continue;
                 }
 
@@ -3629,7 +3626,7 @@ impl TibiaBot {
         }
     }
 
-    /// Proactive ping: send 0x1E every 4 seconds to keep the connection alive.
+    /// Proactive ping: send 0x1D + 0x1E every 4 seconds to measure RTT and keep the connection alive.
     /// Crystal kicks at noPongTime >= 60s. With 200 bots under load the writer
     /// Mutex can contend (game_loop walk/attack/spell packets) and tokio task
     /// scheduling jitters — 10s was too tight (7 missed ticks = kick). 4s gives
@@ -3654,9 +3651,10 @@ impl TibiaBot {
             if let Ok(mut sent) = self.state.ping_sent_at.lock() {
                 *sent = Some(Instant::now());
             }
-            // Send 0x1E (CLIENT_PING), NOT 0x1D (PINGBACK).
-            // Crystal only updates lastPong when receiving 0x1E from client.
-            // Sending 0x1D only echoes back without resetting the ping timeout.
+            // 0x1D: the server echoes it back as 0x1E, which gives the RTT sample.
+            self.send_game_packet(writer, xtea_key, client_seq, &[0x1D])
+                .await?;
+            // 0x1E: the only opcode that updates lastPong on Crystal (no reply).
             self.send_game_packet(writer, xtea_key, client_seq, &[0x1E])
                 .await?;
             self.metrics.inc_pingbacks();

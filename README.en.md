@@ -41,6 +41,18 @@ docker run --rm -it --network host   -v "$PWD/data:/data"   ghcr.io/luanluciano9
 
 Mount the folder holding your `appearances.dat` at `/data`. `-it` is needed for the dashboard (drop it with `--no-tui`). On Docker Desktop, use `--host host.docker.internal` instead of `--network host`. Tags: `latest`, an exact version (`1.1.0`) or a series (`1.1`). To build from source: `docker build -t nexus-bot-stress .`
 
+### Docker Compose
+
+[`docker-compose.yml`](docker-compose.yml) does the whole setup: it creates the accounts and characters, equips them, spreads them over the map, starts a minimal HTTP login and runs the bots. Start Crystal Server with its own compose first (`docker compose up -d database server` in its `docker/` folder, after copying `.env.dist` to `.env`). Then, from this repository:
+
+```bash
+docker compose build
+docker compose run --rm bot
+docker compose down
+```
+
+Defaults: 5 bots for 2 minutes on the `data-global` map, with Crystal Server cloned at `../crystalserver`. Copy `.env.example` to `.env` to change them, or to target a server running outside Docker. Use it on test servers only: every run resets the `StressBot N` characters.
+
 ### Requirements
 
 - `appearances.dat` for Tibia 15.30 — **not distributed here** (proprietary client file). Copy `data/items/appearances.dat` from your Crystal Server folder, or `<client>/assets/appearances-*.dat` from a 15.30 client, to `data/appearances.dat`

@@ -50,6 +50,8 @@ src/
   network/
     mod.rs             Re-export
     message.rs         OutputMessage/InputMessage (little-endian)
+docker-compose.yml     Setup do banco + login mínimo + bot (Dockerfile = só o bot)
+docker/                setup.sh e login-stub.py usados pelo compose
 scripts/
   *.sql                Setup de accounts/equip/distribuição no DB do datapack
   *.sh                 Profiling perf/flamegraph (quando rodando bot + Crystal Server no WSL)
@@ -76,8 +78,9 @@ data/
 |--------|-----|-----|
 | 0x0A | C→S | Login (bloco RSA 128 bytes) |
 | 0x17 | S→C | Login success (player_id) |
-| 0x1D | C→S | Pingback (resposta a 0x1E) |
-| 0x1E | S→C | Server ping |
+| 0x1D | C→S | Ping; o server responde com 0x1E |
+| 0x1E | S→C | Pingback. Não responder: o server ecoa todo 0x1D e vira laço |
+| 0x1E | C→S | Pong, zera o timeout de 60 s do server |
 | 0x1F | S→C | Challenge (timestamp u32 + random u8) |
 | 0x64 | S→C | Map description completo (18x14 viewport) |
 | 0x65-0x68 | S→C | Map scroll N/E/S/W |
@@ -183,7 +186,7 @@ O bot mede dois tempos distintos — **não confundir**:
 
 | Métrica | O que mede | Local | Remoto |
 |---------|-----------|-------|--------|
-| **SRT** (Server Response Time) | Tempo entre enviar 0x1E e receber 0x1E. Inclui processamento do server. | <50ms | <500ms |
+| **SRT** (Server Response Time) | Tempo entre enviar 0x1D e receber 0x1E. Inclui processamento do server. | <50ms | <500ms |
 | **Network Latency** | TCP connect time (SYN→SYN-ACK→ACK). Latência pura de rede. | <1ms | 20-100ms |
 
 **SRT alto + Net Latency baixa = server overloaded** (CPU saturada). **Ambos altos = rede.**

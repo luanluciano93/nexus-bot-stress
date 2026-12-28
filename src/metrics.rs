@@ -156,7 +156,7 @@ pub struct BotMetrics {
     pub max_distance_from_spawn: AtomicU32,
     pub unique_positions: AtomicU32,
     pub exploration_resets: AtomicU64,
-    // Server Response Time (SRT) — time between sending 0x1E and receiving 0x1E back (microseconds)
+    // Server Response Time (SRT) — time between sending 0x1D and receiving 0x1E back (microseconds)
     // Includes server processing time. High values = server overloaded, NOT network issues.
     pub srt_sum_us: AtomicU64,
     pub srt_count: AtomicU64,
@@ -549,7 +549,7 @@ impl BotMetrics {
         self.exploration_resets.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Record Server Response Time (time between sending and receiving 0x1E).
+    /// Record Server Response Time (time between sending 0x1D and receiving 0x1E).
     pub fn record_srt(&self, us: u64) {
         self.srt_sum_us.fetch_add(us, Ordering::Relaxed);
         self.srt_count.fetch_add(1, Ordering::Relaxed);
