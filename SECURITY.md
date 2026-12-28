@@ -13,4 +13,4 @@ Apenas a versão mais recente (último release em `main`) recebe correções.
 
 ## Escopo
 
-Este projeto é um gerador de carga. Problemas causados ao **servidor** alvo pela carga gerada (crash, lentidão) são o objetivo do teste, não vulnerabilidades deste repositório. Se você encontrou uma falha no Canary/OpenTibiaBR, reporte ao [projeto do servidor](https://github.com/opentibiabr/canary).
+Este projeto é um gerador de carga. Problemas causados ao **servidor** alvo pela carga gerada (crash, lentidão) são o objetivo do teste, não vulnerabilidades deste repositório. Se você encontrou uma falha no Crystal Server, reporte ao [projeto do servidor](https://github.com/zimbadev/crystalserver).

@@ -538,7 +538,7 @@ fn print_summary(metrics: &BotMetrics, elapsed: Duration) {
 
     // Spell-index coverage — only print when realistic chat actually fired.
     // Validates that the 60/30/10 distribution landed where expected so an
-    // A/B against FALCON_OPTIMIZED_SPELLS_FIRST_CHAR_INDEX is interpretable.
+    // A/B against a first-char spell index is interpretable.
     let chats_ns = metrics.chats_nonspell.load(Ordering::Relaxed);
     let chats_lm = metrics.chats_letter_miss.load(Ordering::Relaxed);
     let chats_rs = metrics.chats_real_spell.load(Ordering::Relaxed);

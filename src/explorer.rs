@@ -336,7 +336,7 @@ impl Explorer {
             last_z: 255,
             bot_index,
             last_walk_sent: past,
-            // Walk step duration formula (from Canary/TFS creature.cpp):
+            // Walk step duration formula (from Crystal/TFS creature.cpp):
             //   calculatedSpeed = 857.36 * ln(speed/2 + 261.29) - 4795.01
             //   stepDuration = ceil(1000 * groundSpeed / calculatedSpeed / 50) * 50
             // Level 8 knight (speed=117): calculatedSpeed≈234, on grass(150): 650ms
@@ -1186,7 +1186,7 @@ impl Explorer {
     }
 
     /// Update walk cooldown based on character speed.
-    /// Formula from Canary creature.cpp getStepDuration():
+    /// Formula from Crystal creature.cpp getStepDuration():
     ///   calculatedStepSpeed = floor(speedA * ln(speed/2 + speedB) + speedC + 0.5)
     ///   stepDuration = ceil(1000 * groundSpeed / calculatedStepSpeed / 50) * 50
     /// speed=117 (level 8): ~550ms, speed=350 (boots of haste): ~300ms
@@ -1617,7 +1617,7 @@ fn rotate_dir_cw(dir: (i32, i32)) -> (i32, i32) {
 /// Convert autowalk direction code to walk opcode.
 /// Auto-walk dir: 1=E, 2=NE, 3=N, 4=NW, 5=W, 6=SW, 7=S, 8=SE
 pub fn autowalk_dir_to_opcode(dir: u8) -> u8 {
-    // Canary protocol opcodes (from protocolgame.cpp):
+    // Crystal protocol opcodes (from protocolgame.cpp):
     // 0x65=N, 0x66=E, 0x67=S, 0x68=W, 0x6A=NE, 0x6B=SE, 0x6C=SW, 0x6D=NW
     // (0x69 = StopAutoWalk, NOT a diagonal!)
     match dir {

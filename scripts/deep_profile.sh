@@ -1,5 +1,5 @@
 #!/bin/bash
-# deep_profile.sh - Rigorous Falcon profiling: perf + strace + per-thread
+# deep_profile.sh - Rigorous Crystal profiling: perf + strace + per-thread
 # Runs 200 bots as load, captures multiple profiles for cross-validation
 
 set -e
@@ -20,14 +20,14 @@ if [ ! -f "$BOT" ]; then
     exit 1
 fi
 
-FALCON_PID=$(pidof canary)
-if [ -z "$FALCON_PID" ]; then
-    echo "ERROR: canary not running"
+SERVER_PID=$(pidof crystalserver)
+if [ -z "$SERVER_PID" ]; then
+    echo "ERROR: crystalserver not running"
     exit 1
 fi
 
 echo "========================================"
-echo "  DEEP PROFILING — Falcon PID: $FALCON_PID"
+echo "  DEEP PROFILING — Crystal PID: $SERVER_PID"
 echo "  Output: $OUT"
 echo "========================================"
 
@@ -56,8 +56,8 @@ echo ""
 echo "[2/5] perf record @997Hz for 90s..."
 sudo $PERF record -F 997 -g \
     --call-graph dwarf \
-    -p $FALCON_PID \
-    -o "$OUT/falcon.data" \
+    -p $SERVER_PID \
+    -o "$OUT/crystal.data" \
     -- sleep 90 2>&1 | tail -3
 
 # ============================================================================
@@ -67,7 +67,7 @@ echo ""
 echo "[3/5] perf stat — hardware counters (30s)..."
 sudo $PERF stat \
     -e cycles,instructions,cache-references,cache-misses,branches,branch-misses,context-switches,cpu-migrations,page-faults \
-    -p $FALCON_PID \
+    -p $SERVER_PID \
     -- sleep 30 2>&1 > "$OUT/perf_stat.txt"
 cat "$OUT/perf_stat.txt"
 
@@ -89,10 +89,10 @@ echo "[5/5] Per-thread state snapshots..."
     for i in $(seq 1 20); do
         TS=$(date +%H:%M:%S)
         echo "=== [$TS] ==="
-        for tid in $(ls /proc/$FALCON_PID/task/ 2>/dev/null); do
-            NAME=$(cat /proc/$FALCON_PID/task/$tid/comm 2>/dev/null)
-            STATE=$(awk '{print $3}' /proc/$FALCON_PID/task/$tid/stat 2>/dev/null)
-            WCHAN=$(cat /proc/$FALCON_PID/task/$tid/wchan 2>/dev/null)
+        for tid in $(ls /proc/$SERVER_PID/task/ 2>/dev/null); do
+            NAME=$(cat /proc/$SERVER_PID/task/$tid/comm 2>/dev/null)
+            STATE=$(awk '{print $3}' /proc/$SERVER_PID/task/$tid/stat 2>/dev/null)
+            WCHAN=$(cat /proc/$SERVER_PID/task/$tid/wchan 2>/dev/null)
             echo "  tid=$tid name=$NAME state=$STATE wchan=$WCHAN"
         done
         sleep 2
@@ -113,23 +113,23 @@ sudo chown -R $USER:$USER "$OUT" 2>/dev/null
 # Flamegraph
 echo ""
 echo "Generating flamegraph..."
-$PERF script -i "$OUT/falcon.data" 2>/dev/null | \
+$PERF script -i "$OUT/crystal.data" 2>/dev/null | \
     $FG/stackcollapse-perf.pl 2>/dev/null | \
-    $FG/flamegraph.pl --title "Falcon DEEP (200 bots, 997Hz, 90s)" --colors red --width 2400 > "$OUT/falcon_flamegraph.svg" 2>/dev/null
-if [ -s "$OUT/falcon_flamegraph.svg" ]; then
-    echo "✓ $OUT/falcon_flamegraph.svg ($(du -k $OUT/falcon_flamegraph.svg | cut -f1) KB)"
+    $FG/flamegraph.pl --title "Crystal DEEP (200 bots, 997Hz, 90s)" --colors red --width 2400 > "$OUT/crystal_flamegraph.svg" 2>/dev/null
+if [ -s "$OUT/crystal_flamegraph.svg" ]; then
+    echo "✓ $OUT/crystal_flamegraph.svg ($(du -k $OUT/crystal_flamegraph.svg | cut -f1) KB)"
 fi
 
 # Top functions report
 echo ""
 echo "=== TOP 30 FUNCTIONS (flat) ==="
-$PERF report -g none --stdio -i "$OUT/falcon.data" 2>/dev/null | \
+$PERF report -g none --stdio -i "$OUT/crystal.data" 2>/dev/null | \
     awk '/^[ ]+[0-9]/ && !/^#/' | head -30 | tee "$OUT/top_functions.txt"
 
 # Per-thread breakdown
 echo ""
 echo "=== PER-THREAD CPU DISTRIBUTION ==="
-$PERF report --stdio -i "$OUT/falcon.data" --sort=comm 2>/dev/null | \
+$PERF report --stdio -i "$OUT/crystal.data" --sort=comm 2>/dev/null | \
     awk '/^[ ]+[0-9]/ && !/^#/' | head -20 | tee "$OUT/per_thread.txt"
 
 # Sched wakeup histogram

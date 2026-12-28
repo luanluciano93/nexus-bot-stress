@@ -1,5 +1,5 @@
 //! XTEA cipher - 32 rounds, delta = 0x9E3779B9
-//! Compatible with both Canary server and TibiaTrace implementations.
+//! Compatible with both Crystal Server and TibiaTrace implementations.
 
 const DELTA: u32 = 0x9E3779B9;
 const ROUNDS: usize = 32;

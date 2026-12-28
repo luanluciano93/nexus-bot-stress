@@ -1,18 +1,18 @@
-# Metodologia de Análise de Performance — Falcon sob carga
+# Metodologia de Análise de Performance — Crystal Server sob carga
 
-Guia genérico de profiling do servidor Falcon (engine Canary) usando este bot como gerador de carga. Documenta o método, comandos, armadilhas comuns e como interpretar o resultado.
+Guia genérico de profiling do [Crystal Server](https://github.com/zimbadev/crystalserver) usando este bot como gerador de carga. Documenta o método, comandos, armadilhas comuns e como interpretar o resultado.
 
 ---
 
 ## Setup mínimo
 
-1. Falcon rodando (preset `linux-release-metrics`, todas as flags `FALCON_OPTIMIZED_*` no estado que se quer medir).
+1. Crystal Server rodando, compilado com `cmake --preset linux-release -DFEATURE_METRICS=ON` e com `metricsEnablePrometheus = true` no `config.lua` (métricas em `:9464/metrics`; ambos vêm desligados por padrão).
 2. Bot disparando carga estável (ex.: `cargo run --release -- 200 --no-tui ...`).
 3. Esperar a janela de carga estabilizar — bots in-world, SRT em regime, sem ramp inicial — antes de capturar.
 
 ```bash
 # perf precisa de paranoid -1 pra capturar tudo (kernel + user).
-# 12-profile.sh garante isso, mas se rodar manualmente:
+# scripts/deep_profile.sh garante isso, mas se rodar manualmente:
 sudo sh -c 'echo -1 > /proc/sys/kernel/perf_event_paranoid'
 sudo sh -c 'echo 0  > /proc/sys/kernel/kptr_restrict'
 ```
@@ -22,7 +22,7 @@ sudo sh -c 'echo 0  > /proc/sys/kernel/kptr_restrict'
 ### `perf record` — flamegraph base
 
 ```bash
-PID=$(pidof canary)
+PID=$(pidof crystalserver)
 perf record -F 997 -g --call-graph dwarf -p $PID -o perf.data -- sleep 60
 perf script -i perf.data > perf.script
 ~/FlameGraph/stackcollapse-perf.pl perf.script > perf.folded
@@ -69,18 +69,18 @@ Usar pra confirmar se threads estão `R` (running) ou `S` (sleeping). Pool de N 
 - **X**: amostras (largura = tempo de CPU acumulado nesse stack). **Não** é tempo do programa.
 - **Y**: profundidade da chamada. Topo do retângulo = onde a CPU estava na hora do sample.
 
-### Padrões típicos no Falcon sob carga
+### Padrões típicos no Crystal Server sob carga
 
 | Padrão | Onde aparece | Significado |
 |--------|--------------|-------------|
 | `Game::checkCreatures` largo | Topo da pirâmide do dispatcher | Loop principal do tick — se ele toma >40% é ok; se toma 80% é o tick que está atrasando |
 | `BS::thread_pool::worker` largo + `cv::wait` largo | Workers do pool | Workers acordam, fazem pouco e voltam a dormir — wake-up storm |
 | `_raw_spin_unlock_irqrestore` aparente como spinlock | Sob `__x64_sys_futex` ou `try_to_wake_up` | **Não é mutex do usuário** — é o spinlock do scheduler do kernel chamado durante futex_wake |
-| `__memset_avx2_unaligned` largo | Sob construtor de `OutputMessage` ou `NetworkMessage` | Zero-init de buffer de 64KB. Endereçado por `FALCON_OPTIMIZED_NETWORK_MESSAGE_NO_ZERO_INIT` |
-| `std::_Sp_counted_base::_M_release` largo | Sob qualquer hot path | Atomic decrement de `shared_ptr`. Se >5%, vale procurar por path que ainda passa shared_ptr por valor — `FALCON_OPTIMIZED_*_RAW_*` flags atacam isso |
-| `Spectators(Spectators const&)` ou `_Rb_tree_increment` largo | Sob combat/movement | Copy ctor escondido (NRVO falhando) ou `std::map` em hot path. Veja `FALCON_OPTIMIZED_SPECTATORS_NO_COPY` e `FALCON_OPTIMIZED_METRICS_ATTRS_INLINE` |
-| `injector::create<Game&>` ou `DI::get<Game>` largo | Sob qualquer chamada que use `g_game()` | DI resolution per-call. `FALCON_OPTIMIZED_PROTOCOL_GAME_CACHE` cacheia em hot TUs |
-| `weak_ptr::lock` largo | Sob `Zone::find` ou `Monster::addTarget` | `weak::set<T>` que faz `.lock()` em todo hash/compare. Veja `FALCON_OPTIMIZED_ZONE_CACHE_ID_INDEX` e `MONSTER_TARGET_LIST_ID_INDEX` |
+| `__memset_avx2_unaligned` largo | Sob construtor de `OutputMessage` ou `NetworkMessage` | Zero-init de buffer de 64KB. Candidato a eliminar o zero-init |
+| `std::_Sp_counted_base::_M_release` largo | Sob qualquer hot path | Atomic decrement de `shared_ptr`. Se >5%, vale procurar por path que ainda passa shared_ptr por valor |
+| `Spectators(Spectators const&)` ou `_Rb_tree_increment` largo | Sob combat/movement | Copy ctor escondido (NRVO falhando) ou `std::map` em hot path (ex.: atributos de métricas) |
+| `injector::create<Game&>` ou `DI::get<Game>` largo | Sob qualquer chamada que use `g_game()` | DI resolution per-call. Cachear a referência em hot TUs resolve |
+| `weak_ptr::lock` largo | Sob `Zone::find` ou `Monster::addTarget` | `weak::set<T>` que faz `.lock()` em todo hash/compare. Indexar por ID evita isso |
 
 ### Workflow de análise
 
@@ -88,7 +88,7 @@ Usar pra confirmar se threads estão `R` (running) ou `S` (sleeping). Pool de N 
 2. Procura pelo retângulo mais largo que **não** seja `Game::checkCreatures` ou `_dl_*`.
 3. Drill down clicando — confere se é trabalho útil ou overhead (pool, alloc, atomic).
 4. Cruza com painéis Grafana: `method_latency`, `lua_latency`, `query_latency` apontam categoria.
-5. Hipótese → branch `perf/<feature>` no fonte do servidor com `#ifdef FALCON_OPTIMIZED_<NEW_FLAG>` → A/B (ON vs OFF).
+5. Hipótese → branch `perf/<feature>` no fonte do servidor com `#ifdef <SUA_FLAG>` → A/B (ON vs OFF).
 
 ---
 
@@ -102,7 +102,7 @@ Esse símbolo aparece grande quando o flamegraph tem muito `futex_wake` / `try_t
 
 Se `asyncWait(N, fn)` é chamado com `N` pequeno e a `generatePartition` cria N partições de 1 task cada, cada uma vira uma submissão pro pool, e cada worker dormente acordado custa ~30–100 µs entre `futex_wake` + `try_to_wake_up` + spinlock do runqueue + context switch. Pra tasks de poucos µs, isso vira speedup negativo. Diagnóstico: `condition_variable::wait` largo no flame + alta taxa de context-switches/s em `perf stat` + thread snapshot mostrando 1–2 R / N–1 S.
 
-Solução genérica: threshold mínimo pra paralelizar (executar serial abaixo do threshold) + block size mínimo por partição. Implementação no Falcon vive sob `FALCON_OPTIMIZED_DISPATCHER_TCPNODELAY` (junto com listen backlog 4096 e TCP_NODELAY no socket aceito, não no acceptor).
+Solução genérica: threshold mínimo pra paralelizar (executar serial abaixo do threshold) + block size mínimo por partição.
 
 ### Backlog do socket
 
@@ -119,26 +119,27 @@ sysctl net.ipv4.tcp_max_syn_backlog
 
 ### `--call-graph fp` mente
 
-Falcon é compilado com otimizações; sem frame pointers, `fp` mostra stacks rasos e atribui tempo a `__libc_start_main` ou ao primeiro símbolo que conseguir resolver. **Sempre `dwarf`** pra esse projeto.
+O Crystal Server é compilado com otimizações; sem frame pointers, `fp` mostra stacks rasos e atribui tempo a `__libc_start_main` ou ao primeiro símbolo que conseguir resolver. **Sempre `dwarf`** pra esse projeto.
 
 ### Profile durante warmup
 
-Os primeiros 30 s de bot são login storm (handshake, RSA, criação de personagens). Se medir aí, vai dominar `argon2id` no backend HTTP e `accept()/handshake` no Falcon. Pra medir hot path do steady state, esperar bots em `in_world` com SRT estabilizado antes de `perf record`.
+Os primeiros 30 s de bot são login storm (handshake, RSA, criação de personagens). Se medir aí, vai dominar `argon2id` no backend HTTP e `accept()/handshake` no servidor. Pra medir hot path do steady state, esperar bots em `in_world` com SRT estabilizado antes de `perf record`.
 
 ---
 
 ## Validação A/B de uma flag
 
 ```bash
+# <SUA_FLAG> = option() do CMake que você criou para a mudança
 # Build A — flag ON
-cd "${SERVER_SRC:-$HOME/projects/canary}"
-cmake --preset linux-release-metrics
-cmake --build --preset linux-release-metrics -j$(nproc)
+cd "${SERVER_SRC:-$HOME/projects/crystalserver}"
+cmake --preset linux-release -DFEATURE_METRICS=ON -D<SUA_FLAG>=ON
+cmake --build --preset linux-release -j$(nproc)
 # rodar bot por 60s steady, capturar perf+flamegraph → flamegraph_A.svg
 
 # Build B — flag OFF
-cmake --preset linux-release-metrics -DFALCON_OPTIMIZED_<X>=OFF
-cmake --build --preset linux-release-metrics -j$(nproc)
+cmake --preset linux-release -DFEATURE_METRICS=ON -D<SUA_FLAG>=OFF
+cmake --build --preset linux-release -j$(nproc)
 # mesma carga, capturar → flamegraph_B.svg
 
 # Comparar
@@ -155,7 +156,7 @@ Métricas que costumam mover quando uma sub-feature de hot path cai:
 | % tempo em `condition_variable::wait` | flamegraph |
 | Bots in-world simultâneos | TUI do bot ou `metrics.players_online` no Prometheus |
 | SRT avg/max | TUI do bot |
-| `method_latency`/`lua_latency` p99 | Grafana (Falcon métricas) |
+| `method_latency`/`lua_latency` p99 | Grafana (métricas do Crystal Server) |
 
 Sem números antes/depois, não vira PR. Anota no body:
 
@@ -171,5 +172,5 @@ Sem números antes/depois, não vira PR. Anota no body:
 1. Capturar com `perf record -F 997 -g --call-graph dwarf` por 60 s em steady state.
 2. Ler o flame procurando **trabalho útil < overhead de pool/alloc/atomic**.
 3. Não confundir `_raw_spin_unlock_irqrestore` com mutex do usuário.
-4. Hipótese → branch `perf/<feature>` no fonte do servidor → `#ifdef FALCON_OPTIMIZED_<X>` → build A vs B.
+4. Hipótese → branch `perf/<feature>` no fonte do servidor → `#ifdef <SUA_FLAG>` → build A vs B.
 5. Comparar flames + Prometheus + TUI antes de mergear.

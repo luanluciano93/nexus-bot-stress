@@ -1,6 +1,6 @@
 # nexus-bot-stress — Guia de desenvolvimento
 
-Bot de stress test em Rust + tokio async, até 3000 bots simultâneos contra um servidor [Canary/OpenTibiaBR](https://github.com/opentibiabr/canary) (protocolo Tibia 15.23). Bots autônomos: HTTP login → TCP → handshake RSA/XTEA → behaviors configuráveis (combat, exploração, heal, spells, potions, chat realista, runas, buffs, spectator-convergence).
+Bot de stress test em Rust + tokio async, até 3000 bots simultâneos contra um servidor [Crystal Server](https://github.com/zimbadev/crystalserver) (protocolo Tibia 15.30). Bots autônomos: HTTP login → TCP → handshake RSA/XTEA → behaviors configuráveis (combat, exploração, heal, spells, potions, chat realista, runas, buffs, spectator-convergence).
 
 ## Onde este repo vive
 
@@ -22,7 +22,7 @@ WSL2 Ubuntu 24.04. **Compila em Linux nativo** (`cargo build --release` no FS WS
 | [src/README.md](src/README.md) | Visão geral dos módulos, grafo de dependências |
 | [src/crypto/README.md](src/crypto/README.md) | Handshake RSA/XTEA/Adler-32 |
 | [src/network/README.md](src/network/README.md) | Wire format, InputMessage/OutputMessage |
-| [docs/FALCON_PERF_ANALYSIS.md](docs/FALCON_PERF_ANALYSIS.md) | Metodologia de análise de CPU do Falcon (perf/flamegraph) |
+| [docs/CRYSTAL_PERF_ANALYSIS.md](docs/CRYSTAL_PERF_ANALYSIS.md) | Metodologia de análise de CPU do Crystal Server (perf/flamegraph) |
 
 ## Login HTTP
 
@@ -52,9 +52,9 @@ src/
     message.rs         OutputMessage/InputMessage (little-endian)
 scripts/
   *.sql                Setup de accounts/equip/distribuição no DB do datapack
-  *.sh                 Profiling perf/flamegraph (quando rodando bot + Falcon no WSL)
+  *.sh                 Profiling perf/flamegraph (quando rodando bot + Crystal Server no WSL)
 data/
-  appearances.dat      Tibia 15.23 item metadata (protobuf, 4.8MB) — NÃO versionado, copiar do cliente
+  appearances.dat      Tibia 15.30 item metadata (protobuf, 5MB) — NÃO versionado, copiar do Crystal (data/items/) ou do cliente
 ```
 
 ## Protocolo — referência rápida
@@ -63,6 +63,7 @@ data/
 
 - **Creature IDs (monstros):** `0x50000001..0x80000000`
 - **Creature types:** 0=player, 1=monster, 2=NPC, 3=player_summon, 4=monster_summon
+- **Creature icons (desde 15.25):** 5 bytes cada, e duas listas seguidas em `0x61`/`0x62`; `masterId` só acompanha o tipo 3
 - **Dano recebido:** scan `"You lose "` no messageType 24
 - **Dano dado:** scan `"due to your "` no messageType 23
 - **Sequence numbers:** bits 0-30 = seq, bit 31 = zlib flag
@@ -97,7 +98,7 @@ data/
 # Build (Linux nativo no WSL — nunca em /mnt/c/)
 cargo build --release
 
-# 200 bots contra Falcon local (loopback)
+# 200 bots contra Crystal Server local (loopback)
 cargo run --release -- 200 \
   --host 127.0.0.1 --game-port 7172 \
   --login-url http://127.0.0.1:7777/login \
@@ -157,7 +158,7 @@ ps aux | grep -i nexus-bot-stress
 # Matar
 pkill -9 -f nexus-bot-stress
 
-# Conexões TCP pendentes pro Falcon
+# Conexões TCP pendentes pro Crystal Server
 ss -tn dst :7172 | wc -l   # esperar cair pra ~0 antes de novo teste
 ```
 
@@ -169,8 +170,8 @@ Apenas **UM** teste por vez. Múltiplos saturam loopback e geram falsos positivo
 
 | Erro | Causa provável |
 |------|---------------|
-| `tcp connect: timeout` | Conexões zumbis ou Falcon offline |
-| `challenge read: early eof` | Falcon aceitou TCP mas fechou no handshake (overload do dispatcher) |
+| `tcp connect: timeout` | Conexões zumbis ou Crystal Server offline |
+| `challenge read: early eof` | Crystal Server aceitou TCP mas fechou no handshake (overload do dispatcher) |
 | `502 Bad Gateway` | AAC/login backend sem upstream (server crashou) |
 | `connection reset` | Server kickou (rate limit / crash) |
 

@@ -1,24 +1,19 @@
 #!/bin/bash
-# distribute_bots_random.sh — distribui bots random pelos spawns validos do baiak map WSL
+# distribute_bots_random.sh — distribui bots random pelos spawns do mapa data-crystal
+# (o datapack custom do Crystal Server). Para o mapa global use distribute_bots_global.sh.
 # Uso: bash distribute_bots_random.sh
-# Alvos: hunts-easy, hunts-medium, hunts-hard, hunts-challlenge, exclusive-caves
 set -e
 
-WORLD=${DATAPACK_DIR:-$HOME/projects/canary}/data-canary/world/custom
+WORLD=${DATAPACK_DIR:-$HOME/projects/crystalserver}/data-crystal/world
 DB_SOCK=/run/mysqld/mysqld.sock
-DB_USER="${DB_USER:-canary}"
-DB_PASS="${DB_PASS:-canary}"
-DB_NAME=canary
+DB_USER="${DB_USER:-crystalserver}"
+DB_PASS="${DB_PASS:-crystalserver}"
+DB_NAME="${DB_NAME:-crystalserver}"
 
-# Extrai centerx/centery/centerz como linhas "x y z" dos arquivos de hunts + exclusive
-# (evita baiak-monster.xml = main world; quests = scripted; bosses/events = 0)
+# Extrai centerx/centery/centerz como linhas "x y z" do arquivo de spawns
 TMPFILE=$(mktemp)
 grep -hoE 'centerx="[0-9]+" centery="[0-9]+" centerz="[0-9]+"' \
-  "$WORLD"/hunts-easy-monster.xml \
-  "$WORLD"/hunts-medium-monster.xml \
-  "$WORLD"/hunts-hard-monster.xml \
-  "$WORLD"/hunts-challlenge-monster.xml \
-  "$WORLD"/exclusive-caves-monster.xml \
+  "$WORLD"/world-monster.xml \
   | sed -E 's/centerx="([0-9]+)" centery="([0-9]+)" centerz="([0-9]+)"/\1 \2 \3/' \
   > "$TMPFILE"
 

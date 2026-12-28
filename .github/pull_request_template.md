@@ -4,7 +4,7 @@
 
 ## Como testei
 
-<!-- Ex.: 200 bots por 5 min contra Canary local, sem disconnects. -->
+<!-- Ex.: 200 bots por 5 min contra Crystal Server local, sem disconnects. -->
 
 ## Checklist
 

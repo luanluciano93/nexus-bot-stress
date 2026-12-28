@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 distribute_bots_easy_medium.py — distribui StressBots em spawns easy/medium
-do canary-datapack (otservbr-global).
+do datapack data-global do Crystal Server.
 
-Otservbr-global usa:
+O data-global usa:
   - monster.lua files com `monster.maxHealth = N` e `Game.createMonsterType("Name")`
   - spawn xml usa <monster centerx="..." ...> como spot e <monster name="..." />
     como creature dentro.
@@ -19,12 +19,12 @@ import os
 import argparse, re, sys, random, subprocess
 from pathlib import Path
 
-DP = Path(os.environ.get('DATAPACK_DIR', Path.home() / 'projects' / 'canary')) / 'data-otservbr-global'
+DP = Path(os.environ.get('DATAPACK_DIR', Path.home() / 'projects' / 'crystalserver')) / 'data-global'
 MONSTER_DIR = DP / 'monster'
 WORLD_DIR = DP / 'world'
-DB_USER = os.environ.get('DB_USER', 'canary')
-DB_PASS = os.environ.get('DB_PASS', 'canary')
-DB_NAME = 'canary'
+DB_USER = os.environ.get('DB_USER', 'crystalserver')
+DB_PASS = os.environ.get('DB_PASS', 'crystalserver')
+DB_NAME = os.environ.get('DB_NAME', 'crystalserver')
 
 NAME_RE = re.compile(r'createMonsterType\s*\(\s*"([^"]+)"\s*\)', re.IGNORECASE)
 MAXHP_RE = re.compile(r'monster\.maxHealth\s*=\s*(\d+)', re.IGNORECASE)

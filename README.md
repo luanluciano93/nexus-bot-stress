@@ -9,7 +9,7 @@
 
 **Português** | [English](README.en.md)
 
-Stress test de alta performance para servidores [Canary/OpenTibiaBR](https://github.com/opentibiabr/canary) (protocolo Tibia 15.23). Rust + tokio async — bots leves autenticam via HTTP, conectam via TCP, completam handshake criptografado (RSA + XTEA) e executam behaviors configuráveis no jogo.
+Stress test de alta performance para servidores [Crystal Server](https://github.com/zimbadev/crystalserver) (protocolo Tibia 15.30). Rust + tokio async — bots leves autenticam via HTTP, conectam via TCP, completam handshake criptografado (RSA + XTEA) e executam behaviors configuráveis no jogo.
 
 Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopback 127.0.0.1) ou remotos.
 
@@ -33,8 +33,8 @@ Testado no Linux (incluindo WSL2 Ubuntu 24.04) contra servidores locais (loopbac
 
 - Rust 1.95+ (stable) — instale via [rustup](https://rustup.rs)
 - `protoc` (Protocol Buffers compiler) — usado pelo `build.rs` (`sudo apt install protobuf-compiler`)
-- `appearances.dat` do cliente Tibia 15.23 — **não é distribuído neste repo** (arquivo proprietário do cliente). Copie do seu cliente (`<cliente>/assets/appearances-*.dat`) para `data/appearances.dat`
-- Um servidor Canary/OpenTibiaBR rodando + um endpoint HTTP de login
+- `appearances.dat` do Tibia 15.30 — **não é distribuído neste repo** (arquivo proprietário do cliente). Copie `data/items/appearances.dat` da sua pasta do Crystal Server, ou `<cliente>/assets/appearances-*.dat` do cliente 15.30, para `data/appearances.dat`
+- Um Crystal Server rodando (protocolo 15.30 — ele recusa qualquer outra versão de cliente) + um endpoint HTTP de login
 - Contas bot pré-criadas no DB do datapack (ver [SETUP.md](SETUP.md))
 
 ### Download
@@ -100,7 +100,7 @@ HTTP POST /login ──► Login backend (AAC ou stub, porta 7777/8082)
        │                 │
        │            session_key + characters
        ▼
-TCP connect ──────► Falcon (canary, porta 7172)
+TCP connect ──────► Crystal Server (porta 7172)
        │
   1. Server envia Challenge (0x1F: timestamp + random)
   2. Bot envia Login (0x0A: bloco RSA com XTEA key)
@@ -128,11 +128,11 @@ src/
   network/             OutputMessage/InputMessage (little-endian)
 scripts/
   *.sql                Setup de accounts/equip/distribuição no DB do datapack
-  *.sh                 Profiling perf/flamegraph do Falcon sob carga
+  *.sh                 Profiling perf/flamegraph do Crystal Server sob carga
 docs/
-  FALCON_PERF_ANALYSIS.md  Metodologia perf/flamegraph
+  CRYSTAL_PERF_ANALYSIS.md  Metodologia perf/flamegraph
 data/
-  appearances.dat      Tibia 15.23 (não versionado)
+  appearances.dat      Tibia 15.30 (não versionado)
 ```
 
 Detalhes técnicos em [ARCHITECTURE.md](ARCHITECTURE.md). Protocolo, convenções e regras de teste em [DEVELOPMENT.md](DEVELOPMENT.md).
@@ -200,7 +200,7 @@ Detalhes técnicos em [ARCHITECTURE.md](ARCHITECTURE.md). Protocolo, convençõe
 
 ### Chat realista (60/30/10)
 
-Quando `--enable-chat=true` o bot fala periodicamente. Em `--chat-pool realistic` ele puxa de um pool com **60% mensagens não-spell**, **30% strings que começam com letra de spell mas não casam** (miss no scan do bucket), e **10% spells reais espalhadas em 26 buckets de primeiro caractere**. Exercita `Game::playerSaySpell → getInstantSpell` do Falcon — em particular o índice por primeiro caractere `FALCON_OPTIMIZED_SPELLS_FIRST_CHAR_INDEX`.
+Quando `--enable-chat=true` o bot fala periodicamente. Em `--chat-pool realistic` ele puxa de um pool com **60% mensagens não-spell**, **30% strings que começam com letra de spell mas não casam** (miss no scan do bucket), e **10% spells reais espalhadas em 26 buckets de primeiro caractere**. Exercita `Game::playerSaySpell → getInstantSpell` do Crystal Server — útil para medir, por exemplo, um índice de spells por primeiro caractere.
 
 | Flag | Default | Descrição |
 |------|---------|-----------|
@@ -217,14 +217,14 @@ Bots Knight em combate podem usar runas (sd / uh / hmm / gfb) periodicamente no 
 | Flag | Default | Descrição |
 |------|---------|-----------|
 | `--enable-rune-use` | false | Habilita uso de runa em combate |
-| `--rune-id` | 3155 | Sprite ID. 3155=sd, 3198=uh, 3191=hmm, 3174=gfb, 3175=avalanche |
+| `--rune-id` | 3155 | Sprite ID. 3155=sd, 3160=uh, 3198=hmm, 3191=gfb, 3161=avalanche |
 | `--rune-interval-ms` | 4000 | Cooldown entre runas |
 
 Métrica: `runes_used`.
 
 ### Buffs (Knight)
 
-Cycle de spells de buff que populam `Creature::conditions` com tipos diversos (CONDITION_ATTRIBUTES, CONDITION_MAGICSHIELD, CONDITION_REGENERATION). Exercita `FALCON_OPTIMIZED_CONDITION_TYPE_BITSET`.
+Cycle de spells de buff que populam `Creature::conditions` com tipos diversos (CONDITION_ATTRIBUTES, CONDITION_MAGICSHIELD, CONDITION_REGENERATION). Exercita `Creature::hasCondition`.
 
 | Flag | Default | Descrição |
 |------|---------|-----------|
@@ -254,14 +254,14 @@ Estressa o broadcast do engine parqueando N bots num único tile — cada pacote
 | `--spectate-tile` | "" | Tile alvo formato `"x,y,z"`. Vazio = spawn natural |
 | `--spectator-idle-ms` | 30000 | Cadência (ms) do nudge ±1 tile (anti-AFK) |
 
-Exemplo — 50 spectators + 150 combatentes:
+Exemplo — 50 spectators + 150 combatentes (troque `X,Y,Z` por um tile do seu mapa):
 
 ```bash
 cargo run --release -- 200 \
   --host 127.0.0.1 --game-port 7172 \
   --login-url http://127.0.0.1:7777/login \
   --appearances-dat data/appearances.dat \
-  --spectators 50 --spectate-tile "2110,49,5" --spectator-idle-ms 30000 \
+  --spectators 50 --spectate-tile "X,Y,Z" --spectator-idle-ms 30000 \
   --enable-walk --enable-attack --enable-spell \
   --login-delay-ms 500 --burst-size 5 --burst-pause-ms 1000 \
   --no-tui --duration 300
@@ -305,9 +305,9 @@ Os scripts em `scripts/` (setup de DB, distribuição de bots, profiling) podem 
 | Variável | Default | Uso |
 |----------|---------|-----|
 | `PROJECTS_ROOT` | `$HOME/projects` | Pasta que contém este repo |
-| `SERVER_SRC` | `$HOME/projects/canary` | Código-fonte do servidor Canary (scripts de profiling) |
-| `DATAPACK_DIR` | `$HOME/projects/canary` | Pasta do datapack (`data-canary` / `data-otservbr-global`) |
-| `DB_USER` / `DB_PASS` | `canary` / `canary` | Credenciais do MySQL local do datapack |
+| `SERVER_SRC` | `$HOME/projects/crystalserver` | Código-fonte do Crystal Server (scripts de profiling) |
+| `DATAPACK_DIR` | `$HOME/projects/crystalserver` | Pasta que contém os datapacks (`data-crystal` / `data-global`) |
+| `DB_USER` / `DB_PASS` / `DB_NAME` | `crystalserver` | Credenciais e banco do MySQL local (os mesmos valores do `docker/.env.dist` do Crystal; o `config.lua.dist` usa `root` / `root`) |
 | `LOGIN_PROC` | `login` | Nome do processo do login server (`server_profile.sh`) |
 
 ## Roadmap

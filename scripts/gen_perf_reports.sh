@@ -5,7 +5,7 @@ FG_DIR=/tmp/FlameGraph
 
 # Find latest perf dirs
 BOT_DIR=$(ls -td ${PROJECTS_ROOT:-$HOME/projects}/nexus-bot-stress/dashboard/perf_[0-9]* 2>/dev/null | head -1)
-FALCON_DIR=$(ls -td ${PROJECTS_ROOT:-$HOME/projects}/nexus-bot-stress/dashboard/perf_falcon_* 2>/dev/null | head -1)
+CRYSTAL_DIR=$(ls -td ${PROJECTS_ROOT:-$HOME/projects}/nexus-bot-stress/dashboard/perf_crystal_* 2>/dev/null | head -1)
 
 echo "=== BOT perf directory: $BOT_DIR ==="
 if [ -n "$BOT_DIR" ] && [ -f "$BOT_DIR/perf.data" ]; then
@@ -32,27 +32,27 @@ if [ -n "$BOT_DIR" ] && [ -f "$BOT_DIR/perf.data" ]; then
 fi
 
 echo ""
-echo "=== FALCON perf directory: $FALCON_DIR ==="
-if [ -n "$FALCON_DIR" ] && [ -f "$FALCON_DIR/falcon.data" ]; then
+echo "=== CRYSTAL perf directory: $CRYSTAL_DIR ==="
+if [ -n "$CRYSTAL_DIR" ] && [ -f "$CRYSTAL_DIR/crystal.data" ]; then
     echo ""
-    echo "--- Falcon top functions ---"
-    $PERF report --stdio -i "$FALCON_DIR/falcon.data" --percent-limit 0.5 --no-children 2>&1 | \
-        sed -n '/^# Overhead/,/^$/p' | head -60 | tee "$FALCON_DIR/falcon_top_functions.txt"
+    echo "--- Crystal top functions ---"
+    $PERF report --stdio -i "$CRYSTAL_DIR/crystal.data" --percent-limit 0.5 --no-children 2>&1 | \
+        sed -n '/^# Overhead/,/^$/p' | head -60 | tee "$CRYSTAL_DIR/crystal_top_functions.txt"
 
     echo ""
-    echo "--- Falcon call graph ---"
-    $PERF report --stdio -i "$FALCON_DIR/falcon.data" --percent-limit 1.0 2>&1 | \
-        sed -n '/^# Overhead/,/^$/p' | head -80 | tee "$FALCON_DIR/falcon_callgraph.txt"
+    echo "--- Crystal call graph ---"
+    $PERF report --stdio -i "$CRYSTAL_DIR/crystal.data" --percent-limit 1.0 2>&1 | \
+        sed -n '/^# Overhead/,/^$/p' | head -80 | tee "$CRYSTAL_DIR/crystal_callgraph.txt"
 
     echo ""
-    echo "--- Generating Falcon flamegraph ---"
-    $PERF script -i "$FALCON_DIR/falcon.data" 2>/dev/null | \
+    echo "--- Generating Crystal flamegraph ---"
+    $PERF script -i "$CRYSTAL_DIR/crystal.data" 2>/dev/null | \
         $FG_DIR/stackcollapse-perf.pl 2>/dev/null | \
-        $FG_DIR/flamegraph.pl --title "Falcon Server (Canary)" --colors red --width 1800 > "$FALCON_DIR/flamegraph.svg" 2>/dev/null
-    if [ -s "$FALCON_DIR/flamegraph.svg" ]; then
-        echo "✓ $FALCON_DIR/flamegraph.svg ($(du -k $FALCON_DIR/flamegraph.svg | cut -f1) KB)"
+        $FG_DIR/flamegraph.pl --title "Crystal Server" --colors red --width 1800 > "$CRYSTAL_DIR/flamegraph.svg" 2>/dev/null
+    if [ -s "$CRYSTAL_DIR/flamegraph.svg" ]; then
+        echo "✓ $CRYSTAL_DIR/flamegraph.svg ($(du -k $CRYSTAL_DIR/flamegraph.svg | cut -f1) KB)"
     else
-        echo "✗ Falcon flamegraph failed"
+        echo "✗ Crystal flamegraph failed"
     fi
 fi
 
@@ -60,4 +60,4 @@ echo ""
 echo "=== SUMMARY ==="
 ls -la "$BOT_DIR/" 2>/dev/null
 echo ""
-ls -la "$FALCON_DIR/" 2>/dev/null
+ls -la "$CRYSTAL_DIR/" 2>/dev/null

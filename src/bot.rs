@@ -40,7 +40,7 @@ type Writer = Arc<Mutex<tokio::io::WriteHalf<TcpStream>>>;
 // the same statistical distribution real player chat has. Three buckets:
 //
 //  * `CHAT_POOL_NONSPELL` — common short messages whose first character has
-//    NO spell at all in the engine. With FALCON_OPTIMIZED_SPELLS_FIRST_CHAR_INDEX
+//    NO spell at all in the engine. With a first-char spell index on the server
 //    these are O(1) bucket-not-found rejects; without it they pay full
 //    O(N) strncasecmp scan over every InstantSpell.
 //  * `CHAT_POOL_LETTER_MISS` — first character ('e', 'u', 'a') matches a
@@ -1320,7 +1320,7 @@ impl TibiaBot {
                 }
 
                 // LOGIN_ERROR (0x14): server rejected login, read error string.
-                // Falcon closes the connection right after sending 0x14, so
+                // Crystal closes the connection right after sending 0x14, so
                 // the read_loop will hit EOF shortly and propagate an error
                 // back up to run(). We set `pending_already_logged_in` here
                 // when the rejection text matches the "already online" class
@@ -1340,7 +1340,7 @@ impl TibiaBot {
                 }
 
                 // LOGIN_SUCCESS (0x17): fully parsed so structured parser can continue to 0x64.
-                // Falcon Source format: u32 playerId, u16 serverBeat,
+                // Crystal Server format: u32 playerId, u16 serverBeat,
                 // double speedA(5B), double speedB(5B), double speedC(5B),
                 // [u8 bugReport if oldProtocol], u8 canChangePvpFrame,
                 // u8 expertModeEnabled, string storeImagesUrl, u16 coinPacketSize,
@@ -1751,7 +1751,7 @@ impl TibiaBot {
                     }
                     let cid = msg.get_u32();
                     let ctype = msg.get_u8();
-                    if (ctype == 3 || ctype == 4) && msg.remaining() >= 4 {
+                    if ctype == crate::protocol::CREATURE_TYPE_OWN_SUMMON && msg.remaining() >= 4 {
                         msg.skip(4);
                     }
                     // Update LocalMap tile with the new creature type
@@ -2831,8 +2831,8 @@ impl TibiaBot {
 
             // Buff cycle (low priority, default 60s). Cycles through
             // `buff_choices` so each interval populates a different
-            // condition slot — exercises the FALCON_OPTIMIZED_CONDITION_BITSET
-            // hot path (`Creature::hasCondition`) which is called from many
+            // condition slot — exercises the
+            // `Creature::hasCondition` hot path, which is called from many
             // sites per tick (poison check, magic shield damage absorb,
             // skill bonus calc, etc.). Mana > 50% gate prevents the buff
             // cycle from starving the heal spell budget.
@@ -3409,7 +3409,7 @@ impl TibiaBot {
     /// Send USE_ITEM (opcode 0x82) on the equipped backpack to open it as a
     /// container view at server slot 0 (`index = 0` forces reuse of slot 0,
     /// so we always know which cid to close). Wire format from
-    /// `ProtocolGame::parseUseItem` in the Canary source: position(5) + itemId(2)
+    /// `ProtocolGame::parseUseItem` in the Crystal source: position(5) + itemId(2)
     /// + stackPos(1) + index(1).
     async fn open_backpack(
         &self,
@@ -3460,7 +3460,7 @@ impl TibiaBot {
     }
 
     /// Send CLOSE_CONTAINER (opcode 0x87) for a specific container id.
-    /// Wire format from `ProtocolGame::parseCloseContainer` in the Canary source:
+    /// Wire format from `ProtocolGame::parseCloseContainer` in the Crystal source:
     /// just `cid: u8`. Pair with `open_backpack` (which forces cid=0).
     async fn close_container(
         &self,
@@ -3479,8 +3479,8 @@ impl TibiaBot {
     /// Send USE_ON_CREATURE (opcode 0x84) to use a rune on a target creature.
     /// Same wire format as `use_potion_on_self` but with the target id instead
     /// of `player_id`. Exercises `Spells::getRuneSpellByName` on the server,
-    /// which the FALCON_OPTIMIZED_SPELLS_FIRST_CHAR_INDEX patch (#15) also
-    /// indexes — the index-only spells path is incomplete coverage if no
+    /// which a first-char spell index would also
+    /// cover — the index-only spells path is incomplete coverage if no
     /// runes ever fire.
     async fn use_rune_on_creature(
         &self,
@@ -3630,7 +3630,7 @@ impl TibiaBot {
     }
 
     /// Proactive ping: send 0x1E every 4 seconds to keep the connection alive.
-    /// Falcon kicks at noPongTime >= 60s. With 200 bots under load the writer
+    /// Crystal kicks at noPongTime >= 60s. With 200 bots under load the writer
     /// Mutex can contend (game_loop walk/attack/spell packets) and tokio task
     /// scheduling jitters — 10s was too tight (7 missed ticks = kick). 4s gives
     /// 15x margin and is still trivial load (15 pings/min/bot).
@@ -3655,7 +3655,7 @@ impl TibiaBot {
                 *sent = Some(Instant::now());
             }
             // Send 0x1E (CLIENT_PING), NOT 0x1D (PINGBACK).
-            // Falcon Source only updates lastPong when receiving 0x1E from client.
+            // Crystal only updates lastPong when receiving 0x1E from client.
             // Sending 0x1D only echoes back without resetting the ping timeout.
             self.send_game_packet(writer, xtea_key, client_seq, &[0x1E])
                 .await?;
@@ -3935,7 +3935,7 @@ impl TibiaBot {
 
         let block_count = (to_encrypt.len() / 8) as u16;
 
-        // Falcon drops packets whose sequence number doesn't match its expected
+        // Crystal drops packets whose sequence number doesn't match its expected
         // counter (protocol.cpp:83-85, CHECKSUM_METHOD_SEQUENCE). If two tasks
         // (ping_loop, game_loop, read_task) race between `fetch_add` and
         // `writer.lock()`, packets can arrive out of order and be silently

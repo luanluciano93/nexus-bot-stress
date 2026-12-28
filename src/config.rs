@@ -7,7 +7,7 @@ use clap::Parser;
     about = concat!(
         "Nexus Bot Stress v",
         env!("CARGO_PKG_VERSION"),
-        " — Stress test for Canary/OpenTibiaBR servers (Tibia 15.23)"
+        " — Stress test for Crystal Server (Tibia 15.30)"
     )
 )]
 pub struct BotConfig {
@@ -191,15 +191,15 @@ pub struct BotConfig {
     pub reconnect: bool,
 
     /// Protocol version
-    #[arg(long, default_value_t = 1523)]
+    #[arg(long, default_value_t = 1530)]
     pub protocol_version: u16,
 
     /// Client version number
-    #[arg(long, default_value_t = 1523)]
+    #[arg(long, default_value_t = 1530)]
     pub client_version: u32,
 
     /// Client version string
-    #[arg(long, default_value = "15.23")]
+    #[arg(long, default_value = "15.30")]
     pub client_version_string: String,
 
     /// Enable the shared TileAtlas (bots pool discovered tiles so a bot
@@ -242,14 +242,13 @@ pub struct BotConfig {
     pub spectator_idle_ms: u64,
 
     // =========================================================================
-    // Chat realism — exercises Falcon's `Game::playerSaySpell → getInstantSpell`
+    // Chat realism — exercises Crystal's `Game::playerSaySpell → getInstantSpell`
     // hot path. The legacy "static" mode sends the same fixed string from every
-    // bot every cycle, which collapses to a single bucket scan in the
-    // first-char index optimization (FALCON_OPTIMIZED_SPELLS_FIRST_CHAR_INDEX)
-    // and underestimates the index's real benefit. "realistic" mode emits a
+    // bot every cycle, which always takes the same path through the spell
+    // lookup and hides the benefit of a first-char spell index on servers
+    // patched with one. "realistic" mode emits a
     // 60/30/10 mix of non-spell / spell-letter-miss / real-spell text, which
-    // spreads the load across multiple buckets and is what the index is
-    // actually designed to accelerate.
+    // is what such an index is actually designed to accelerate.
     // =========================================================================
     /// Chat pool mode. `static` keeps the legacy single-string behaviour for
     /// A/B comparisons. `realistic` rotates a randomized pool (60% non-spell,
@@ -270,9 +269,9 @@ pub struct BotConfig {
 
     // =========================================================================
     // Rune use — exercises `Spells::getRuneSpellByName` (sister hot path of
-    // `getInstantSpell`) which the FALCON_OPTIMIZED_SPELLS_FIRST_CHAR_INDEX
-    // patch also accelerates in PR #15. Without this flag the runes index
-    // never sees a lookup, since bots only use `say` packets for spells.
+    // `getInstantSpell`) which a first-char
+    // spell index would also accelerate. Without this flag the rune lookup
+    // is never exercised, since bots only use `say` packets for spells.
     // =========================================================================
     /// Enable bots to USE_ON_CREATURE (opcode 0x84) a rune item against the
     /// current attack target periodically. Requires the rune to be in
@@ -281,7 +280,7 @@ pub struct BotConfig {
     pub enable_rune_use: bool,
 
     /// Rune item sprite ID. Defaults to 3155 (sudden death rune).
-    /// Other useful IDs: 3198 (UH), 3191 (HMM), 3174 (GFB), 3175 (avalanche).
+    /// Other useful IDs: 3160 (UH), 3198 (HMM), 3191 (GFB), 3161 (avalanche).
     #[arg(long, default_value_t = 3155)]
     pub rune_id: u16,
 
@@ -293,9 +292,8 @@ pub struct BotConfig {
     // =========================================================================
     // Buff cycle — periodic self-buff casts to populate `Creature::conditions`
     // with diverse types (CONDITION_ATTRIBUTES, CONDITION_MAGICSHIELD,
-    // CONDITION_REGENERATION). Exercises FALCON_OPTIMIZED_CONDITION_BITSET
-    // (PR #6) which replaces a linear scan over the active conditions list
-    // with a single 64-bit bitmask check.
+    // CONDITION_REGENERATION). Exercises `Creature::hasCondition`, which scans
+    // the active conditions list (or checks a bitmask, on patched servers).
     // =========================================================================
     /// Enable periodic buff spell casts (Knight defaults: utito tempo / utamo
     /// vita / utura mas sio). Bots cycle through `--buff-pool` round-robin.

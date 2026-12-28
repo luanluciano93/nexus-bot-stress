@@ -1,5 +1,5 @@
 #!/bin/bash
-# server_profile.sh - Captura métricas do servidor Falcon durante stress test
+# server_profile.sh - Captura métricas do Crystal Server durante stress test
 # Uso: ./scripts/server_profile.sh <duration_seconds> [output_dir]
 
 DURATION="${1:-300}"
@@ -13,8 +13,8 @@ echo "Start: $(date)"
 (
     for i in $(seq 1 $((DURATION/5))); do
         TS=$(date +%H:%M:%S)
-        # Falcon (canary) process
-        CAN=$(ps -p $(pidof canary 2>/dev/null) -o pid,%cpu,%mem,rss,vsz,nlwp --no-headers 2>/dev/null)
+        # Crystal Server process
+        CAN=$(ps -p $(pidof crystalserver 2>/dev/null) -o pid,%cpu,%mem,rss,vsz,nlwp --no-headers 2>/dev/null)
         # MariaDB
         MDB=$(ps -p $(pidof mariadbd 2>/dev/null) -o pid,%cpu,%mem,rss --no-headers 2>/dev/null)
         # Login server
@@ -23,7 +23,7 @@ echo "Start: $(date)"
         if [ -n "$LGN" ]; then
             LGN_STATS=$(ps -p $LGN -o pid,%cpu,%mem,rss --no-headers 2>/dev/null)
         fi
-        echo "[$TS] canary: $CAN"
+        echo "[$TS] crystalserver: $CAN"
         echo "[$TS] mariadb: $MDB"
         echo "[$TS] login: $LGN_STATS"
         echo "---"
@@ -46,14 +46,14 @@ RES_PID=$!
 ) > "$OUT/connections.log" &
 NET_PID=$!
 
-# 3. Falcon /metrics endpoint - grab raw metrics every 10s
+# 3. Crystal /metrics endpoint - grab raw metrics every 10s
 (
     for i in $(seq 1 $((DURATION/10))); do
         TS=$(date +%H:%M:%S)
-        echo "=== [$TS] ===" >> "$OUT/falcon_metrics.log"
+        echo "=== [$TS] ===" >> "$OUT/crystal_metrics.log"
         curl -s http://localhost:9464/metrics 2>/dev/null | \
             grep -E "^(query_latency|lua_latency|task_latency|lock_latency|operations_per_second|players_online)" | \
-            head -40 >> "$OUT/falcon_metrics.log"
+            head -40 >> "$OUT/crystal_metrics.log"
         sleep 10
     done
 ) &
@@ -85,9 +85,9 @@ echo "Output dir: $OUT"
 echo ""
 echo "Resource samples: $(wc -l < $OUT/resources.log)"
 echo "Connection samples: $(wc -l < $OUT/connections.log)"
-echo "Falcon metric snapshots: $(grep -c '=== \[' $OUT/falcon_metrics.log)"
+echo "Crystal metric snapshots: $(grep -c '=== \[' $OUT/crystal_metrics.log)"
 echo ""
-echo "Canary peak CPU: $(grep -oP 'canary.*?\d+\.\d+' $OUT/resources.log 2>/dev/null | awk '{print $2}' | sort -rn | head -1 || echo 'N/A')"
-echo "Canary peak RSS: $(awk '/canary:/{print $(NF-2)}' $OUT/resources.log | sort -rn | head -1) KB"
+echo "Crystal peak CPU: $(grep -oP 'crystalserver.*?\d+\.\d+' $OUT/resources.log 2>/dev/null | awk '{print $3}' | sort -rn | head -1 || echo 'N/A')"
+echo "Crystal peak RSS: $(awk '/crystalserver:/{print $(NF-2)}' $OUT/resources.log | sort -rn | head -1) KB"
 echo "MariaDB peak CPU: $(awk '/mariadb:/{print $(NF-2)}' $OUT/resources.log | sort -rn | head -1)"
 echo "Peak game connections: $(awk '/game_est=/{gsub(/game_est=/, \"\"); gsub(/ .*/, \"\"); print}' $OUT/connections.log | sort -rn | head -1)"
