@@ -35,6 +35,62 @@ static HTTP_CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
 type Writer = Arc<Mutex<tokio::io::WriteHalf<TcpStream>>>;
 
+/// Minimum time between two combat passes of `game_loop`.
+const COMBAT_TICK: Duration = Duration::from_millis(100);
+
+/// Filters out combat packets that repeat what the server already knows.
+///
+/// Crystal disconnects a client above `maxPacketsPerSecond` (default 25). Sending
+/// attack + stop + step on every `COMBAT_TICK` alone reaches 30 per second. The
+/// server keeps the attack target and the queued step, so neither needs a resend
+/// on every pass.
+struct CombatPacer {
+    attack_resend: Duration,
+    step_timeout: Duration,
+    last_attack: Option<(u32, Instant)>,
+    last_step: Option<(Position, u8, Instant)>,
+}
+
+impl CombatPacer {
+    fn new(attack_resend: Duration, step_timeout: Duration) -> Self {
+        Self {
+            attack_resend,
+            step_timeout,
+            last_attack: None,
+            last_step: None,
+        }
+    }
+
+    /// True when 0xA1 must go out: new target, or `attack_resend` elapsed. The
+    /// periodic resend recovers from the server dropping the target on its own.
+    fn attack_due(&mut self, target_id: u32, now: Instant) -> bool {
+        if let Some((id, sent)) = self.last_attack {
+            if id == target_id && now.duration_since(sent) < self.attack_resend {
+                return false;
+            }
+        }
+        self.last_attack = Some((target_id, now));
+        true
+    }
+
+    /// True when a chase step must go out: the bot moved, the direction changed,
+    /// or the server did not confirm the previous step within `step_timeout`.
+    fn step_due(&mut self, from: Position, opcode: u8, now: Instant) -> bool {
+        if let Some((pos, op, sent)) = self.last_step {
+            if pos == from && op == opcode && now.duration_since(sent) < self.step_timeout {
+                return false;
+            }
+        }
+        self.last_step = Some((from, opcode, now));
+        true
+    }
+
+    /// Forgets the target, so the next one is attacked right away even if it is the same.
+    fn target_lost(&mut self) {
+        self.last_attack = None;
+    }
+}
+
 // =========================================================================
 // Realistic chat pools — feed `Game::playerSaySpell → getInstantSpell` with
 // the same statistical distribution real player chat has. Three buckets:
@@ -2173,6 +2229,10 @@ impl TibiaBot {
         let mut last_heal = long_ago();
         let mut last_potion = long_ago();
         let mut last_attack = long_ago();
+        let mut pacer = CombatPacer::new(
+            Duration::from_millis(self.config.attack_resend_ms),
+            Duration::from_millis(self.config.walk_confirm_timeout_ms),
+        );
         let mut last_chat = Instant::now();
         // Strafing — combat-time movement step. `long_ago()` so the first
         // strafe fires as soon as the bot reaches melee range.
@@ -2462,7 +2522,7 @@ impl TibiaBot {
             //   4. If A* can't reach: mark as unreachable (temporary) → fall to explore
             // =================================================================
             let mut combat_handled = false;
-            if self.config.enable_attack && last_attack.elapsed() >= Duration::from_millis(100) {
+            if self.config.enable_attack && last_attack.elapsed() >= COMBAT_TICK {
                 let bot_pos = pos;
 
                 // SINGLE LOCK: do all local_map work in one critical section.
@@ -2537,20 +2597,22 @@ impl TibiaBot {
                     };
 
                 if target_id != 0 {
-                    // ALWAYS lock target and send follow-attack (0xA1) — server handles tracking
+                    // Lock target and send follow-attack (0xA1) — server handles tracking
                     self.state
                         .current_attack_target
                         .store(target_id, Ordering::Relaxed);
                     last_attack = Instant::now();
                     combat_handled = true;
 
-                    let mut m = OutputMessage::new();
-                    m.add_u8(0xA1);
-                    m.add_u32(target_id);
-                    self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
-                        .await?;
-                    self.metrics.inc_attacks();
-                    self.metrics.inc_monsters_targeted();
+                    if pacer.attack_due(target_id, last_attack) {
+                        let mut m = OutputMessage::new();
+                        m.add_u8(0xA1);
+                        m.add_u32(target_id);
+                        self.send_game_packet(writer, xtea_key, client_seq, m.as_bytes())
+                            .await?;
+                        self.metrics.inc_attacks();
+                        self.metrics.inc_monsters_targeted();
+                    }
 
                     // Rune use — independent of distance. Runes work at any
                     // range so the cooldown is the only gate. Exercises
@@ -2623,13 +2685,14 @@ impl TibiaBot {
                         } else {
                             // Not adjacent — use pre-computed first_chase_step (no second lock)
                             if let Some(dir) = first_chase_step {
-                                // Path found — send chase step
+                                // Path found — send chase step. No 0x69 (stop) first: the
+                                // server replaces the queued step with this one anyway.
                                 let opcode = explorer::autowalk_dir_to_opcode(dir);
-                                self.send_game_packet(writer, xtea_key, client_seq, &[0x69])
-                                    .await?;
-                                self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
-                                    .await?;
-                                self.metrics.inc_chase_walks();
+                                if pacer.step_due(bot_pos, opcode, Instant::now()) {
+                                    self.send_game_packet(writer, xtea_key, client_seq, &[opcode])
+                                        .await?;
+                                    self.metrics.inc_chase_walks();
+                                }
                                 // Don't block here — let the main loop's move_confirmed
                                 // notification handle the wait. This avoids serialized
                                 // 300ms sleeps and lets combat re-trigger immediately.
@@ -2645,6 +2708,7 @@ impl TibiaBot {
                     // If no position but have target_id: follow-attack already sent above
                 } else {
                     self.state.current_attack_target.store(0, Ordering::Relaxed);
+                    pacer.target_lost();
                 }
             }
 
@@ -3976,4 +4040,58 @@ fn decompress(data: &[u8]) -> Result<Vec<u8>, std::io::Error> {
     let mut out = Vec::new();
     decoder.read_to_end(&mut out)?;
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RESEND: Duration = Duration::from_millis(1000);
+    const STEP_TIMEOUT: Duration = Duration::from_millis(600);
+
+    fn pos(x: u16) -> Position {
+        Position { x, y: 100, z: 7 }
+    }
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    #[test]
+    fn attack_goes_out_on_target_change_or_resend_interval() {
+        let mut p = CombatPacer::new(RESEND, STEP_TIMEOUT);
+        let t0 = Instant::now();
+        assert!(p.attack_due(1, t0));
+        assert!(!p.attack_due(1, t0 + ms(999)));
+        assert!(p.attack_due(2, t0 + ms(999)));
+        assert!(!p.attack_due(2, t0 + ms(1998)));
+        assert!(p.attack_due(2, t0 + ms(1999)));
+    }
+
+    #[test]
+    fn same_target_is_attacked_again_after_being_lost() {
+        let mut p = CombatPacer::new(RESEND, STEP_TIMEOUT);
+        let t0 = Instant::now();
+        assert!(p.attack_due(1, t0));
+        p.target_lost();
+        assert!(p.attack_due(1, t0 + ms(100)));
+    }
+
+    #[test]
+    fn zero_resend_attacks_on_every_pass() {
+        let mut p = CombatPacer::new(Duration::ZERO, STEP_TIMEOUT);
+        let t0 = Instant::now();
+        assert!((0..10).all(|i| p.attack_due(1, t0 + COMBAT_TICK * i)));
+    }
+
+    #[test]
+    fn chase_step_is_not_repeated_while_the_server_has_not_answered() {
+        let mut p = CombatPacer::new(RESEND, STEP_TIMEOUT);
+        let t0 = Instant::now();
+        assert!(p.step_due(pos(10), 0x66, t0));
+        assert!(!p.step_due(pos(10), 0x66, t0 + ms(599)));
+        assert!(p.step_due(pos(10), 0x66, t0 + ms(600))); // unconfirmed
+        assert!(p.step_due(pos(11), 0x66, t0 + ms(700))); // moved
+        assert!(p.step_due(pos(11), 0x67, t0 + ms(800))); // new direction
+    }
 }

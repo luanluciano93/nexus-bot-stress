@@ -227,6 +227,7 @@ Paralelo:
 | `--heal-spell` | exura ico | Spell de cura |
 | `--attack-spell` | exori min | Spell de ataque |
 | `--chase-range` | 12 | Distancia maxima de chase |
+| `--attack-resend-ms` | 1000 | Reenvio do ataque (0xA1) com o mesmo alvo (0 = a cada ~100 ms) |
 | `--fight-mode` | 1 | 1=Offensive, 2=Balanced, 3=Defensive |
 | `--duration` | 0 | Segundos (0=infinito) |
 | `--no-tui` | false | Modo headless |
