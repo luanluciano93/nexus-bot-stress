@@ -2,7 +2,19 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
-As novas versões são geradas automaticamente pelo [release-plz](https://release-plz.dev) a partir das mensagens de commit.
+As novas versões são geradas automaticamente pelo [release-plz](https://release-plz.dev) a partir das mensagens de commit.## [2.0.0](https://github.com/luanluciano93/nexus-bot-stress/compare/v1.1.0...v2.0.0) - 2026-12-28
+
+### Adicionado
+
+- [**incompatível**] Trocar Canary pelo Crystal Server (protocolo 15.30) ([#21](https://github.com/luanluciano93/nexus-bot-stress/pull/21))
+- Docker-compose para preparar o banco e rodar os bots ([#22](https://github.com/luanluciano93/nexus-bot-stress/pull/22))
+
+### Dependências
+
+- *(deps)* Bump the actions group with 4 updates ([#16](https://github.com/luanluciano93/nexus-bot-stress/pull/16))
+- *(deps)* Atualizar prost/prost-build 0.14, num-bigint 0.5 e sysinfo 0.38 ([#17](https://github.com/luanluciano93/nexus-bot-stress/pull/17))
+- *(deps)* MSRV 1.95, sysinfo 0.40 e reqwest 0.13 ([#18](https://github.com/luanluciano93/nexus-bot-stress/pull/18))
+
 ## [1.1.0](https://github.com/luanluciano93/nexus-bot-stress/compare/v1.0.1...v1.1.0) - 2026-12-07
 
 ### Adicionado
